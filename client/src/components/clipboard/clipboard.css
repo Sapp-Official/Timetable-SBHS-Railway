@@ -318,3 +318,11 @@ html[data-ui] .nf .nf-att__head .nf-cb-btn { display: inline-flex; align-items: 
 
 .nf-att__detail { margin-top: 22px; }
 .nf-att__detail h4 { margin: 0 0 4px; font-size: 15px; font-weight: 600; }
+
+/* School attendance page */
+.nf-att__stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 0 18px; }
+@container (min-width: 620px) { .nf-att__stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.nf-att__stats > div { padding: 12px 14px; border-radius: 12px; background: var(--wash); }
+.nf-att__stats dt { font-size: 12px; color: var(--ink-3); }
+.nf-att__stats dd { margin: 2px 0 0; font-size: 24px; font-weight: 600; letter-spacing: -.02em; }
+.nf-att__rate--count { grid-template-columns: minmax(0, 1fr) minmax(70px, 30%) 32px; }
