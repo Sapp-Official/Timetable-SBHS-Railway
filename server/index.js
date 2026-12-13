@@ -1009,7 +1009,7 @@ const sendFeedbackNotificationEmail = async ({ ticketNumber, studentId, studentN
 
 const feedbackUpload = multer({
     storage: multer.memoryStorage(),
-    limits: { fileSize: 10 * 1024 * 1024 }, // 10 MB
+    limits: { fileSize: 4 * 1024 * 1024 }, // 4 MB: Vercel caps function request bodies at 4.5 MB
     fileFilter: (_req, file, cb) => {
         const allowed = /^image\/(jpeg|png|gif|webp)|video\/(mp4|webm|quicktime)$/;
         cb(null, allowed.test(file.mimetype));

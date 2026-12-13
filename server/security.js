@@ -1,7 +1,6 @@
 const crypto = require('crypto');
 
 const isProduction = () => process.env.NODE_ENV === 'production'
-    || Boolean(process.env.RAILWAY_ENVIRONMENT_NAME || process.env.RAILWAY_ENVIRONMENT)
     || process.env.VERCEL === '1';
 
 const guardBypassAuth = () => {

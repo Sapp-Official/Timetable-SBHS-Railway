@@ -70,7 +70,7 @@ const AuthErrorDialog = ({ authError, onDismiss }) => {
                 <span className="text-zinc-900 dark:text-zinc-100">Client secret.</span> The developer portal client secret must match the one provided in settings.
               </li>
               <li>
-                <span className="text-zinc-900 dark:text-zinc-100">Redeploy the client.</span> Vite reads this config at build time, so after changing environment variables in Railway you must trigger a new frontend deployment.
+                <span className="text-zinc-900 dark:text-zinc-100">Redeploy the client.</span> Vite reads this config at build time, so after changing environment variables in Vercel you must trigger a new frontend deployment.
               </li>
             </ol>
 

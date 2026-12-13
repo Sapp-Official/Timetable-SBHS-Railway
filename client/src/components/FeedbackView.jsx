@@ -312,7 +312,7 @@ const FeedbackView = ({ onBack }) => {
 
         <Section icon={Paperclip} title="Attachment (optional)">
             <div>
-                <FieldLabel>Screenshot or video – max 10 MB</FieldLabel>
+                <FieldLabel>Screenshot or video – max 4 MB</FieldLabel>
                 {attachment ? (
                     <div className="flex items-center gap-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-white/[0.03] px-4 py-3">
                         <Paperclip size={14} className="shrink-0 text-zinc-400" />
@@ -343,7 +343,7 @@ const FeedbackView = ({ onBack }) => {
                             className="sr-only"
                             onChange={(e) => {
                                 const file = e.target.files?.[0] || null;
-                                if (file && file.size > 10 * 1024 * 1024) {
+                                if (file && file.size > 4 * 1024 * 1024) {
                                     setAttachment('toobig');
                                     e.target.value = '';
                                     return;
