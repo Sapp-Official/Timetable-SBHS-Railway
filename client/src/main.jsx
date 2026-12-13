@@ -8,6 +8,7 @@ import './theme/modern.css'
 import './theme/colorThemes.css'
 import './theme/paper.css'
 import { startAutoUpdate } from './utils/autoUpdate'
+import { Analytics } from '@vercel/analytics/react'
 
 startAutoUpdate()
 
@@ -18,5 +19,6 @@ ReactDOM.createRoot(document.getElementById('root')).render(
         <App />
       </ErrorBoundary>
     </SeoShellCleanup>
+    <Analytics />
   </React.StrictMode>,
 )
