@@ -73,7 +73,7 @@ const sampleStats = () => {
     });
     if (statsHistory.length > MAX_HISTORY) statsHistory.shift();
 };
-setInterval(sampleStats, 10000).unref();
+setInterval(sampleStats, 60000).unref();
 
 const isDbEnabled = db.hasDb();
 if (!isDbEnabled) {
@@ -1007,16 +1007,49 @@ const sendFeedbackNotificationEmail = async ({ ticketNumber, studentId, studentN
     }
 };
 
+const MAX_FEEDBACK_ATTACHMENT_FILE_BYTES = 2 * 1024 * 1024;
+const MAX_FEEDBACK_ATTACHMENT_BYTES = 4 * 1024 * 1024;
+const MAX_FEEDBACK_DETAILS_LENGTH = 20_000;
+
 const feedbackUpload = multer({
     storage: multer.memoryStorage(),
-    limits: { fileSize: 10 * 1024 * 1024 }, // 10 MB
+    limits: {
+        fileSize: MAX_FEEDBACK_ATTACHMENT_FILE_BYTES,
+        files: 5,
+        fields: 3,
+        fieldSize: 128 * 1024
+    },
     fileFilter: (_req, file, cb) => {
-        const allowed = /^image\/(jpeg|png|gif|webp)|video\/(mp4|webm|quicktime)$/;
-        cb(null, allowed.test(file.mimetype));
+        const allowed = /^image\/(jpeg|png|webp)$/;
+        if (!allowed.test(file.mimetype)) return cb(new multer.MulterError('LIMIT_UNEXPECTED_FILE', file.fieldname));
+        cb(null, true);
     }
 });
 
-app.post('/api/feedback', requireStudentAuth, feedbackUpload.array('attachments', 5), async (req, res) => {
+const isValidScreenshotFile = (file) => {
+    const buffer = file.buffer;
+    if (!buffer || buffer.length < 12) return false;
+    if (file.mimetype === 'image/jpeg') return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+    if (file.mimetype === 'image/png') return buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+    if (file.mimetype === 'image/webp') return buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP';
+    return false;
+};
+
+const validateFeedbackUpload = (req, res, next) => {
+    if ((req.files || []).some((file) => !isValidScreenshotFile(file))) {
+        return res.status(400).json({ error: 'Only valid JPEG, PNG, or WebP screenshots are allowed.' });
+    }
+    const totalAttachmentBytes = (req.files || []).reduce((total, file) => total + file.size, 0);
+    if (totalAttachmentBytes > MAX_FEEDBACK_ATTACHMENT_BYTES) {
+        return res.status(413).json({ error: 'Attachments must total no more than 4 MB.' });
+    }
+    if (String(req.body?.details || '').length > MAX_FEEDBACK_DETAILS_LENGTH) {
+        return res.status(400).json({ error: 'Feedback details must be 20,000 characters or fewer.' });
+    }
+    next();
+};
+
+app.post('/api/feedback', requireStudentAuth, feedbackUpload.array('attachments', 5), validateFeedbackUpload, async (req, res) => {
     try {
         const studentId = String(req.user.studentId);
         const category = String(req.body?.category || '').toLowerCase().trim();
@@ -2929,6 +2962,10 @@ app.get('*', (req, res) => {
 app.use((err, req, res, next) => {
     if (err?.type === 'entity.too.large') return res.status(413).json({ error: 'Request too large' });
     if (err?.type === 'entity.parse.failed') return res.status(400).json({ error: 'Invalid JSON' });
+    if (err?.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ error: 'Each screenshot must be no more than 2 MB.' });
+    if (err?.code === 'LIMIT_FILE_COUNT') return res.status(400).json({ error: 'You can attach up to 5 files.' });
+    if (err?.code === 'LIMIT_UNEXPECTED_FILE') return res.status(400).json({ error: 'Only JPEG, PNG, or WebP screenshots are allowed.' });
+    if (err?.code === 'LIMIT_FIELD_VALUE') return res.status(413).json({ error: 'Feedback details must be 20,000 characters or fewer.' });
     console.error('[server] Unhandled route error:', err);
     if (res.headersSent) return next(err);
     res.status(500).json({ error: 'Something went wrong' });

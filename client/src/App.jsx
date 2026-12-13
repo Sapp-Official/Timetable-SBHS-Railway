@@ -503,15 +503,25 @@ function App() {
                 if (active && updates.length) queueFeedbackStatusNotices(updates);
             } catch {}
         };
-        const initialTimer = setTimeout(pollFeedbackStatus, 15000);
-        const interval = setInterval(pollFeedbackStatus, 60000);
-        const onFocus = () => { if (!document.hidden) pollFeedbackStatus(); };
-        window.addEventListener('focus', onFocus);
+        const schedulePoll = (delay) => setTimeout(() => {
+            if (!active) return;
+            if (document.hidden) return;
+            pollFeedbackStatus().finally(() => {
+                if (active) timer = schedulePoll(5 * 60 * 1000);
+            });
+        }, delay);
+        let timer = schedulePoll(30000);
+        const onVisibilityChange = () => {
+            if (!document.hidden) {
+                clearTimeout(timer);
+                timer = schedulePoll(0);
+            }
+        };
+        document.addEventListener('visibilitychange', onVisibilityChange);
         return () => {
             active = false;
-            clearTimeout(initialTimer);
-            clearInterval(interval);
-            window.removeEventListener('focus', onFocus);
+            clearTimeout(timer);
+            document.removeEventListener('visibilitychange', onVisibilityChange);
         };
     }, [user?.studentId, queueFeedbackStatusNotices]);
 
@@ -732,10 +742,10 @@ function App() {
 
         pollStatus();
 
-        const interval = setInterval(pollStatus, 5 * 60 * 1000);
+        const interval = setInterval(pollStatus, 10 * 60 * 1000);
 
         const handleVisibilityChange = () => {
-            if (!document.hidden && Date.now() - lastFetched > 2 * 60 * 1000) {
+            if (!document.hidden && Date.now() - lastFetched > 5 * 60 * 1000) {
                 pollStatus();
             }
         };

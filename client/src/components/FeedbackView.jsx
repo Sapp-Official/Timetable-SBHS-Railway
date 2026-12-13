@@ -55,6 +55,46 @@ const feedbackStatus = (status) => {
 };
 
 const FEEDBACK_DRAFT_KEY = 'synchron_feedback_draft';
+const MAX_FEEDBACK_ATTACHMENT_FILE_BYTES = 2 * 1024 * 1024;
+const MAX_FEEDBACK_ATTACHMENT_BYTES = 4 * 1024 * 1024;
+const MAX_FEEDBACK_DETAILS_LENGTH = 20_000;
+const MAX_SCREENSHOT_DIMENSION = 2560;
+const SCREENSHOT_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+const compressScreenshot = async (file) => {
+  if (!SCREENSHOT_TYPES.has(file.type)) throw new Error('Only JPEG, PNG, or WebP screenshots are allowed.');
+  if (file.size <= MAX_FEEDBACK_ATTACHMENT_FILE_BYTES) return file;
+  if (typeof createImageBitmap !== 'function') throw new Error('This browser cannot compress the selected image.');
+
+  const bitmap = await createImageBitmap(file);
+  try {
+    const originalMaxDimension = Math.max(bitmap.width, bitmap.height);
+    let scale = Math.min(1, MAX_SCREENSHOT_DIMENSION / originalMaxDimension);
+    const canvas = document.createElement('canvas');
+
+    while (true) {
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('Could not prepare the selected image.');
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+
+      for (const quality of [0.86, 0.8, 0.74, 0.68]) {
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', quality));
+        if (blob && blob.size <= MAX_FEEDBACK_ATTACHMENT_FILE_BYTES) {
+          const baseName = file.name.replace(/\.[^.]+$/, '') || 'screenshot';
+          return new File([blob], `${baseName}.webp`, { type: 'image/webp', lastModified: file.lastModified });
+        }
+      }
+      if (originalMaxDimension * scale <= 1600) break;
+      scale = Math.max(1600 / originalMaxDimension, scale * 0.85);
+    }
+  } finally {
+    bitmap.close();
+  }
+
+  throw new Error('This image is still larger than 2 MB after compression.');
+};
 
 const loadFeedbackDraft = () => {
   try {
@@ -79,6 +119,7 @@ const FeedbackView = ({ onBack }) => {
   const [details, setDetails] = useState(initialDraft?.details ?? '');
   const [attachments, setAttachments] = useState([]);
   const [attachmentTooBig, setAttachmentTooBig] = useState(false);
+  const [isOptimisingAttachments, setIsOptimisingAttachments] = useState(false);
   const fileInputRef = useRef(null);
 
   useEffect(() => {
@@ -148,6 +189,11 @@ const FeedbackView = ({ onBack }) => {
 
     if (trimmedDetails.length < 20) {
       setDetailsError('Please describe the issue in more detail – include what happened, what you expected, and steps to reproduce.');
+      return;
+    }
+
+    if (trimmedDetails.length > MAX_FEEDBACK_DETAILS_LENGTH) {
+      setDetailsError('Please keep feedback details under 20,000 characters.');
       return;
     }
 
@@ -307,6 +353,7 @@ const FeedbackView = ({ onBack }) => {
                 <FieldLabel>Feedback details</FieldLabel>
                 <textarea
                     value={details}
+                    maxLength={MAX_FEEDBACK_DETAILS_LENGTH}
                     onChange={(e) => { setDetails(e.target.value); if (detailsError) setDetailsError(null); }}
                     placeholder="Tell us exactly what happened, what you expected, and any steps to reproduce it…"
                     className={`w-full min-h-[160px] rounded-xl border ${detailsError ? 'border-red-400 dark:border-red-600' : 'border-zinc-200 dark:border-zinc-800'} bg-white dark:bg-white/[0.03] px-4 py-3 text-[13px] text-zinc-900 dark:text-white placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-accent/60 resize-y`}
@@ -320,7 +367,7 @@ const FeedbackView = ({ onBack }) => {
 
         <Section icon={Paperclip} title="Attachments (optional)">
             <div className="space-y-3">
-                <FieldLabel>Screenshots or videos – max 10 MB each (up to 5 files)</FieldLabel>
+                <FieldLabel>Screenshots only (JPEG, PNG, or WebP) – max 2 MB each, 4 MB total</FieldLabel>
                 {attachments.length > 0 && (
                     <div className="space-y-2">
                         {attachments.map((file, index) => (
@@ -330,6 +377,7 @@ const FeedbackView = ({ onBack }) => {
                                 <span className="text-[11px] text-zinc-400 shrink-0">{(file.size / 1024).toFixed(0)} KB</span>
                                 <button
                                     type="button"
+                                    disabled={isOptimisingAttachments}
                                     onClick={() => setAttachments((prev) => prev.filter((_, i) => i !== index))}
                                     className="shrink-0 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors"
                                     aria-label={`Remove ${file.name}`}
@@ -342,10 +390,11 @@ const FeedbackView = ({ onBack }) => {
                 )}
                 {attachmentTooBig && (
                     <div className="rounded-xl border border-dashed border-zinc-300 dark:border-zinc-700 px-4 py-3 text-[13px] text-zinc-500 space-y-1">
-                        <p>One or more files were too large to attach (max 10 MB). Send them to <span className="font-semibold text-zinc-800 dark:text-zinc-200">synchron.work@gmail.com</span> with your ticket number once submitted.</p>
+                        <p>Only JPEG, PNG, or WebP screenshots are allowed. Images are compressed automatically; each must be no more than 2 MB and all screenshots together no more than 4 MB.</p>
                         <button type="button" onClick={() => setAttachmentTooBig(false)} className="text-xs underline underline-offset-2 hover:text-zinc-700 dark:hover:text-zinc-300 transition-colors">Dismiss</button>
                     </div>
                 )}
+                {isOptimisingAttachments && <p className="text-xs text-zinc-500">Optimising screenshots…</p>}
                 {attachments.length < 5 && (
                     <label className="flex items-center gap-2 cursor-pointer rounded-xl border border-dashed border-zinc-300 dark:border-zinc-700 px-4 py-3 text-[13px] text-zinc-500 hover:border-zinc-400 dark:hover:border-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 transition-colors">
                         <Paperclip size={14} className="shrink-0" />
@@ -354,22 +403,42 @@ const FeedbackView = ({ onBack }) => {
                             ref={fileInputRef}
                             type="file"
                             multiple
-                            accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/webm,video/quicktime"
+                            accept="image/jpeg,image/png,image/webp"
+                            disabled={isOptimisingAttachments}
                             className="sr-only"
-                            onChange={(e) => {
+                            onChange={async (e) => {
                                 const selected = Array.from(e.target.files || []);
                                 const validFiles = [];
                                 let hasTooBig = false;
-                                for (const file of selected) {
-                                    if (file.size > 10 * 1024 * 1024) {
-                                        hasTooBig = true;
-                                    } else {
-                                        validFiles.push(file);
+                                let totalBytes = attachments.reduce((total, file) => total + file.size, 0);
+                                let totalFiles = attachments.length;
+                                setAttachmentTooBig(false);
+                                setIsOptimisingAttachments(true);
+                                try {
+                                    for (const file of selected) {
+                                        if (!SCREENSHOT_TYPES.has(file.type) || totalFiles >= 5) {
+                                            hasTooBig = true;
+                                            continue;
+                                        }
+                                        try {
+                                            const screenshot = await compressScreenshot(file);
+                                            if (totalBytes + screenshot.size > MAX_FEEDBACK_ATTACHMENT_BYTES) {
+                                                hasTooBig = true;
+                                                continue;
+                                            }
+                                            validFiles.push(screenshot);
+                                            totalBytes += screenshot.size;
+                                            totalFiles += 1;
+                                        } catch {
+                                            hasTooBig = true;
+                                        }
                                     }
+                                } finally {
+                                    setIsOptimisingAttachments(false);
                                 }
                                 if (hasTooBig) setAttachmentTooBig(true);
                                 if (validFiles.length > 0) {
-                                    setAttachments((prev) => [...prev, ...validFiles].slice(0, 5));
+                                    setAttachments((prev) => [...prev, ...validFiles]);
                                 }
                                 e.target.value = '';
                             }}
@@ -383,7 +452,7 @@ const FeedbackView = ({ onBack }) => {
             <button type="button" onClick={onBack} className={buttonQuiet}>
                 Cancel
             </button>
-            <button type="submit" disabled={isSubmitting} className={buttonPrimary}>
+            <button type="submit" disabled={isSubmitting || isOptimisingAttachments} className={buttonPrimary}>
                 {isSubmitting ? 'Submitting…' : <><Send size={14} /> Submit feedback</>}
             </button>
         </div>
