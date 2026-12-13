@@ -24,6 +24,13 @@ const reasonLabel = (absence, reasonsById) => {
     return reason?.description || reason?.code || 'No reason given';
 };
 
+const isCountedAbsence = (absence, reasonsById) => {
+    const reason = absence.reason || reasonsById.get(absence.reasonId);
+    const label = `${absence.type || ''} ${reason?.description || ''} ${reason?.code || ''}`.toLowerCase();
+    if (/\bschool\s+business\b|\bflexible\b/.test(label)) return false;
+    return reason ? reason.counted !== false : true;
+};
+
 const AttendanceSkeleton = () => (
     <div className="nf nf-cb animate-pulse-subtle" aria-busy="true" aria-label="Loading attendance">
         <div className="nf-cb-body">
@@ -80,10 +87,11 @@ const AttendanceView = ({ user }) => {
         absences.forEach(absence => entry(absence.dateKey).absences.push(absence));
         scanIns.forEach(scan => entry(scan.dateKey).scanIns.push(scan));
         Object.values(map).forEach(day => {
-            const fullDay = day.absences.filter(a => !a.partial);
-            const partial = day.absences.filter(a => a.partial);
+            const countedAbsences = day.absences.filter(a => isCountedAbsence(a, reasonsById));
+            const fullDay = countedAbsences.filter(a => !a.partial);
+            const partial = countedAbsences.filter(a => a.partial);
             day.fullDay = fullDay.length > 0;
-            day.unexplained = day.absences.some(a => isUnexplained(a, reasonsById));
+            day.unexplained = countedAbsences.some(a => isUnexplained(a, reasonsById));
             if (fullDay.length) day.tone = fullDay.some(a => isUnexplained(a, reasonsById)) ? 'absent' : 'explained';
             else if (partial.length) day.tone = 'mixed';
             else day.tone = 'present';
@@ -95,23 +103,19 @@ const AttendanceView = ({ user }) => {
         const list = Object.values(days);
         const fullDays = list.filter(d => d.fullDay);
         const attendedDays = list.filter(d => !d.fullDay && d.scanIns.length > 0);
-        const countedFull = fullDays.filter(d => d.absences.some(a => {
-            if (a.partial) return false;
-            const reason = a.reason || reasonsById.get(a.reasonId);
-            return reason ? reason.counted !== false : true;
-        }));
+        const countedFull = fullDays;
         const denominator = attendedDays.length + countedFull.length;
         return {
             rate: denominator ? Math.round((attendedDays.length / denominator) * 100) : null,
             fullDays: fullDays.length,
-            partialDays: list.filter(d => !d.fullDay && d.absences.length > 0).length,
-            unexplained: absences.filter(a => isUnexplained(a, reasonsById)).length
+            partialDays: list.filter(d => !d.fullDay && d.absences.some(a => a.partial && isCountedAbsence(a, reasonsById))).length,
+            unexplained: absences.filter(a => isCountedAbsence(a, reasonsById) && isUnexplained(a, reasonsById)).length
         };
     }, [days, absences, reasonsById]);
 
     const byReason = useMemo(() => {
         const map = new Map();
-        absences.forEach(absence => {
+        absences.filter(absence => isCountedAbsence(absence, reasonsById)).forEach(absence => {
             const label = reasonLabel(absence, reasonsById);
             const entry = map.get(label) || { label, count: 0, unexplained: isUnexplained(absence, reasonsById) };
             entry.count += 1;

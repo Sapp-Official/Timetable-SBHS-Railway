@@ -350,7 +350,7 @@ export const CommandPalette = ({ open, onClose, commands, quickActions = [], foc
     const filtered = useMemo(() => {
         const searchQuery = isMobile ? '' : query.trim().toLowerCase();
         const pool = isMobile
-            ? commands.filter(c => c.group === 'Admin' || c.group === 'Actions' || c.group === 'Account' || c.id === 'nav-transit')
+            ? commands.filter(c => c.group === 'Admin' || c.group === 'Actions' || c.group === 'Account' || c.id === 'nav-transit' || c.id === 'nav-attendance')
             : commands;
         if (!searchQuery) return pool;
         return pool.filter(c => `${c.label} ${c.group} ${c.keywords || ''}`.toLowerCase().includes(searchQuery));
