@@ -16,6 +16,7 @@ const pageLoaders = {
     notices: () => import('./components/DailyNotices'),
     awards: () => import('./components/AwardSchemeView'),
     clipboard: () => import('./components/ClipboardView'),
+    attendance: () => import('./components/AttendanceView'),
     feedback: () => import('./components/FeedbackView'),
     canvasLinks: () => import('./components/CanvasLinksView'),
     buildNotes: () => import('./components/BuildNotesView'),
@@ -49,6 +50,7 @@ const AdminPanel = lazyPage(pageLoaders.admin);
 const LandingPage = lazyPage(() => import('./components/LandingPage'));
 const AwardSchemeView = lazyPage(pageLoaders.awards);
 const ClipboardView = lazyPage(pageLoaders.clipboard);
+const AttendanceView = lazyPage(pageLoaders.attendance);
 const FeedbackView = lazyPage(pageLoaders.feedback);
 const CanvasLinksView = lazyPage(pageLoaders.canvasLinks);
 const SubjectColoursView = lazyPage(pageLoaders.subjectColours);
@@ -1624,6 +1626,8 @@ function App() {
                             {currentView === 'awards' && <AwardSchemeView user={user} theme={theme} />}
 
                             {currentView === 'clipboard' && <ClipboardView user={user} />}
+
+                            {currentView === 'attendance' && <AttendanceView user={user} />}
 
 
                             {currentView === 'feedback' && (

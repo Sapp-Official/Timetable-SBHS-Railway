@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-    Home, CalendarDays, Newspaper, Award, Clipboard, Settings, Mail, Bus,
+    Home, CalendarDays, Newspaper, Award, Clipboard, UserCheck, Settings, Mail, Bus,
     MessageSquare, ShieldCheck, Search, Sun, Moon, Menu, ArrowRight, LogOut,
     CornerDownLeft, WifiOff, Database, BookOpen, Globe, ArrowUpRight, FileCode
 } from 'lucide-react';
@@ -15,6 +15,7 @@ export const VIEW_LABELS = {
     notices: 'Notices',
     awards: 'Awards',
     clipboard: 'Clipboard',
+    attendance: 'Attendance',
     profile: 'Settings',
     feedback: 'Feedback',
     'canvas-links': 'Canvas Links',
@@ -63,6 +64,7 @@ const buildNavGroups = (isAdmin, hiddenPages = []) => {
             items: [
                 { id: 'awards', icon: Award },
                 { id: 'clipboard', icon: Clipboard },
+                { id: 'attendance', icon: UserCheck },
                 ...QUICK_LINKS
             ].filter(item => !hiddenPages.includes(item.id))
         },

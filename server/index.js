@@ -2571,6 +2571,15 @@ const registerRoutePair = (path, middleware, handler) => {
     app.get(`/api${path}`, middleware, handler);
 };
 
+registerRoutePair('/attendance/absence-reasons', requireStudentAuth, (req, res) => {
+    resolveGlobalPortalApi(req, res, 'attendance/absence-reasons', () => []);
+});
+
+registerRoutePair('/attendance/absence-reasons/:id', requireStudentAuth, (req, res) => {
+    const id = encodeURIComponent(req.params.id);
+    resolveGlobalPortalApi(req, res, `attendance/absence-reasons/${id}`, () => null);
+});
+
 registerRoutePair('/students/:studentId/attendance/absences', requireStudentAuth, (req, res) => {
     resolveStudentPortalApi(req, res, 'attendance/absences', (user) => []);
 });
