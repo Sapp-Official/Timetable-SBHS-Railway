@@ -54,6 +54,33 @@ const PrivacyView = lazyPage(pageLoaders.privacy);
 const SettingsView = lazyPage(pageLoaders.settings);
 
 const ARCHIVED_NOTICE_LIMIT = 100;
+// Background polling is kept infrequent to stay within free hosting limits (Vercel function
+// calls, Neon compute). Polls skip hidden tabs; returning to a tab refreshes at most once per gap.
+const POLL_INTERVAL_MS = 20 * 60 * 1000;
+const RETURN_REFRESH_GAP_MS = 2 * 60 * 1000;
+const pollWhenVisible = (load) => {
+    let lastRun = 0;
+    const run = () => {
+        lastRun = Date.now();
+        return load();
+    };
+    const interval = setInterval(() => {
+        if (!document.hidden) run();
+    }, POLL_INTERVAL_MS);
+    const onReturn = () => {
+        if (!document.hidden && Date.now() - lastRun > RETURN_REFRESH_GAP_MS) run();
+    };
+    document.addEventListener('visibilitychange', onReturn);
+    window.addEventListener('focus', onReturn);
+    return {
+        run,
+        stop: () => {
+            clearInterval(interval);
+            document.removeEventListener('visibilitychange', onReturn);
+            window.removeEventListener('focus', onReturn);
+        }
+    };
+};
 const STAGING_ACCESS_RESTRICTED_MESSAGE = 'Access restricted to authorized staging testers.';
 
 const SUBPAGE_VIEWS = ['feedback', 'canvas-links', 'subject-colours', 'build-notes', 'privacy'];
@@ -498,15 +525,14 @@ function App() {
                 if (active && updates.length) queueFeedbackStatusNotices(updates);
             } catch {}
         };
-        const initialTimer = setTimeout(pollFeedbackStatus, 15000);
-        const interval = setInterval(pollFeedbackStatus, 60000);
-        const onFocus = () => { if (!document.hidden) pollFeedbackStatus(); };
-        window.addEventListener('focus', onFocus);
+        const poller = pollWhenVisible(pollFeedbackStatus);
+        const initialTimer = setTimeout(() => {
+            if (!document.hidden) poller.run();
+        }, 15000);
         return () => {
             active = false;
             clearTimeout(initialTimer);
-            clearInterval(interval);
-            window.removeEventListener('focus', onFocus);
+            poller.stop();
         };
     }, [user?.studentId, queueFeedbackStatusNotices]);
 
@@ -545,18 +571,11 @@ function App() {
             const list = await fetchBroadcastNotifications();
             if (!cancelled) setBroadcastNotices(list);
         };
-        load();
-        const interval = setInterval(() => {
-            if (!document.hidden) load();
-        }, 60 * 1000);
-        const handleVisibilityChange = () => {
-            if (!document.hidden) load();
-        };
-        document.addEventListener('visibilitychange', handleVisibilityChange);
+        const poller = pollWhenVisible(load);
+        poller.run();
         return () => {
             cancelled = true;
-            clearInterval(interval);
-            document.removeEventListener('visibilitychange', handleVisibilityChange);
+            poller.stop();
         };
     }, [user?.studentId]);
 
@@ -648,19 +667,12 @@ function App() {
             });
         };
 
-        loadAdminNotices();
-        const interval = setInterval(() => {
-            if (!document.hidden) loadAdminNotices();
-        }, 60 * 1000);
-        const handleVisibilityChange = () => {
-            if (!document.hidden) loadAdminNotices();
-        };
-        document.addEventListener('visibilitychange', handleVisibilityChange);
+        const poller = pollWhenVisible(loadAdminNotices);
+        poller.run();
 
         return () => {
             cancelled = true;
-            clearInterval(interval);
-            document.removeEventListener('visibilitychange', handleVisibilityChange);
+            poller.stop();
         };
     }, [user?.role]);
 
@@ -702,14 +714,9 @@ function App() {
     };
 
     useEffect(() => {
-        let lastFetched = 0;
-
         const pollStatus = async () => {
-            if (document.hidden && lastFetched !== 0) return;
-
             try {
                 const systemData = await fetchSystemStatus();
-                lastFetched = Date.now();
                 if (systemData) {
                     setBroadcast(systemData.broadcast);
                     setMaintenance(systemData.maintenance);
@@ -724,21 +731,9 @@ function App() {
             }
         };
 
-        pollStatus();
-
-        const interval = setInterval(pollStatus, 5 * 60 * 1000);
-
-        const handleVisibilityChange = () => {
-            if (!document.hidden && Date.now() - lastFetched > 2 * 60 * 1000) {
-                pollStatus();
-            }
-        };
-        document.addEventListener('visibilitychange', handleVisibilityChange);
-
-        return () => {
-            clearInterval(interval);
-            document.removeEventListener('visibilitychange', handleVisibilityChange);
-        };
+        const poller = pollWhenVisible(pollStatus);
+        poller.run();
+        return poller.stop;
     }, []);
 
     const isSignedIn = !!user;
