@@ -194,14 +194,10 @@ function App() {
         }
     });
     const [railTimetable, setRailTimetable] = useState(() => (startDay ? peekDayTimetable(startDay) : null));
-<<<<<<< Updated upstream
     const { pipWindow, isPipOpen, canPopout, openPip, closePip } = useNowCardPip();
-    const [timetableKey, setTimetableKey] = useState(() => format(new Date(), 'yyyy-MM-dd'));
-=======
     const [timetableKey, setTimetableKey] = useState(() => (
         /^\d{4}-\d{2}-\d{2}$/.test(timetable?.date || '') ? timetable.date : null
     ));
->>>>>>> Stashed changes
     const viewedDayKey = useRef(null);
     const [completeTimetable, setCompleteTimetable] = useState(() => {
         try {
@@ -1228,14 +1224,9 @@ function App() {
     }, [user?.studentId, showClipboardEvents, clipboardSessions, viewDate]);
 
     const viewKey = format(viewDate, 'yyyy-MM-dd');
-<<<<<<< Updated upstream
-    const dayTimetable = schoolDayResolved
-        ? (peekDayTimetable(viewDate) || (timetableKey === viewKey ? timetable : null))
-=======
     const candidateTimetable = peekDayTimetable(viewKey) || (timetableKey === viewKey ? timetable : null);
     const dayTimetable = schoolDayResolved && (!candidateTimetable?.date || candidateTimetable.date === viewKey)
         ? candidateTimetable
->>>>>>> Stashed changes
         : null;
 
     const nextDay = () => setViewDateFromUser(d => addDays(d, 1));
