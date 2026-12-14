@@ -182,12 +182,6 @@ export const summariseAwards = ({
                 );
             }
 
-            if (!earnedItem) {
-                earnedItem = issued.find(item =>
-                    item.nomination && item.nomination.name === n.name
-                );
-            }
-
             const state = earnedItem ? 'earned' : points >= n.pointsRequired ? 'reached' : 'progress';
             return {
                 ...n,
