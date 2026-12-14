@@ -282,6 +282,13 @@ const sydneyDateKey = (date) => {
 const dayKey = (date) => typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)
     ? date
     : sydneyDateKey(date || new Date());
+const sydneyMinutesOfDay = (date) => {
+    const parts = new Intl.DateTimeFormat('en-AU', {
+        timeZone: 'Australia/Sydney', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+    }).formatToParts(date);
+    const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+    return Number(values.hour) * 60 + Number(values.minute);
+};
 
 export const peekDayTimetable = (date) => dayCache.get(dayKey(date))?.data ?? null;
 
@@ -342,7 +349,7 @@ const minutesOf = (time) => {
 export const peekNextSchoolDay = () => {
     const now = new Date();
     const today = dayKey(now);
-    const nowMinutes = now.getHours() * 60 + now.getMinutes();
+    const nowMinutes = sydneyMinutesOfDay(now);
     for (const key of [...dayCache.keys()].filter(k => k >= today).sort()) {
         const data = dayCache.get(key)?.data;
         if (!data || (data.date && data.date !== key)) continue;
@@ -364,7 +371,7 @@ export const fetchNextSchoolDay = () => {
         .then(data => {
             const today = dayKey(new Date());
             const served = /^\d{4}-\d{2}-\d{2}$/.test(data?.date || '') ? data.date : today;
-            if (served < today) return { date: new Date(), data: null };
+            if (served < today) return { date: new Date(`${today}T00:00`), data: null };
             return { date: new Date(`${served}T00:00`), data: rememberDay(served, data) };
         })
         .finally(() => { setTimeout(() => { nextSchoolDayRequest = null; }, 30 * 1000); });
