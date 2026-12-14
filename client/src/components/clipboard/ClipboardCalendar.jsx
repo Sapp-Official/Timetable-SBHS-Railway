@@ -23,7 +23,11 @@ const ClipboardCalendar = ({ sessions, onOpen }) => {
     useEffect(() => {
         const el = sectionRef.current;
         if (!el || typeof ResizeObserver === 'undefined') return;
-        const observer = new ResizeObserver(([entry]) => setSheetWide(entry.contentRect.width >= MONTH_MIN_WIDTH));
+        const observer = new ResizeObserver(([entry]) => {
+            const w = entry.contentRect.width;
+            // Hysteresis prevents a ResizeObserver loop when switching views toggles a scrollbar.
+            setSheetWide((prev) => (prev ? w >= MONTH_MIN_WIDTH - 16 : w >= MONTH_MIN_WIDTH + 16));
+        });
         observer.observe(el);
         return () => observer.disconnect();
     }, []);
