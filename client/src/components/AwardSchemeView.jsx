@@ -6,8 +6,8 @@ import { awardsPage } from '../services/pageData';
 import { IS_STAGING_HOST } from './modern/ModernShell';
 
 const VIEWS = [
-    { id: 'overview', label: 'My progress' },
-    ...(IS_STAGING_HOST ? [{ id: 'presentation', label: 'Presentation night' }] : []),
+    { id: 'overview', label: 'Progress' },
+    ...(IS_STAGING_HOST ? [{ id: 'presentation', label: 'Awards' }] : []),
     { id: 'earn', label: 'Plan' },
     { id: 'house', label: 'House' }
 ];
@@ -196,7 +196,7 @@ const StatusMark = ({ state }) => (
 );
 
 const AreasCard = ({ summary, className = '' }) => {
-    const { areas } = summary;
+    const areas = summary.areas.filter(area => area.name !== 'Presentation Night & Co-Curricular Awards');
     if (areas.length === 0) return null;
 
     return (
@@ -475,22 +475,39 @@ const RecordCard = ({ summary, className = '' }) => {
 };
 
 const PresentationNightView = ({ decorations = [] }) => {
-    const entries = [...decorations].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+    const [selectedYear, setSelectedYear] = useState(null);
+    const yearGroups = useMemo(() => {
+        const groups = new Map();
+        decorations.forEach(item => {
+            const year = item.date ? new Date(item.date).getFullYear() : null;
+            if (year == null || Number.isNaN(year)) return;
+            if (!groups.has(year)) groups.set(year, []);
+            groups.get(year).push(item);
+        });
+        return [...groups.entries()]
+            .map(([year, entries]) => ({ year, entries: entries.sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))) }))
+            .sort((a, b) => b.year - a.year);
+    }, [decorations]);
+    const activeYear = selectedYear ?? yearGroups[0]?.year ?? null;
+    const entries = yearGroups.find(group => group.year === activeYear)?.entries ?? [];
+    const yearFilters = yearGroups.map(group => ({ id: String(group.year), label: String(group.year), count: group.entries.length }));
 
     return (
         <Card>
             <CardTitle aside={plural(entries.length, 'award')}>Presentation night</CardTitle>
+            {yearFilters.length > 0 && (
+                <YearTabs yearFilters={yearFilters} activeYear={activeYear} onSelectYear={setSelectedYear} />
+            )}
             {entries.length === 0 ? (
                 <Empty>No Presentation Night awards recorded for this year.</Empty>
             ) : (
                 <ul className="divide-y divide-m-line">
                     {entries.map(item => (
                         <li key={item.id} className="py-3 flex items-start gap-3">
-                            <span className="w-14 shrink-0 pt-0.5 font-mono text-[12px] tabular-nums text-zinc-400">{formatDate(item.date)}</span>
+                            <span className="w-20 shrink-0 pt-0.5 font-mono text-[12px] tabular-nums text-zinc-400">{formatDate(item.date, true)}</span>
                             <Medal size={16} strokeWidth={1.8} className="mt-0.5 shrink-0 text-zinc-400" aria-hidden />
                             <div className="min-w-0 flex-1">
                                 <div className="text-[13.5px] text-zinc-900 dark:text-white">{item.award.name}</div>
-                                {item.award.category?.name && <div className="mt-0.5 text-[12px] text-zinc-500 dark:text-zinc-400">{item.award.category.name}</div>}
                             </div>
                         </li>
                     ))}
