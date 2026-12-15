@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'framer-motion';
 import { ArrowRight, AlertOctagon, X } from 'lucide-react';
-import { performLogin, getOauthConfig } from '../services/api';
+import { performLogin, getOauthConfig, requestLocalNetworkPermission } from '../services/api';
 import { BrandMark, StagingBadge } from './modern/ModernShell';
 
 const FEATURES = [
@@ -54,10 +54,20 @@ const AuthErrorDialog = ({ authError, onDismiss }) => {
 
         {isNetworkFailure ? (
           <div className="mb-5 rounded-xl border border-amber-500/25 bg-amber-500/[0.07] p-4 text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">
-            <p className="font-medium text-zinc-900 dark:text-zinc-100">Check this site’s network permission</p>
+            <p className="font-medium text-zinc-900 dark:text-zinc-100">Allow local network access</p>
             <p className="mt-1.5">
-              If you previously blocked a browser prompt for local network access, open this site’s controls beside the address bar, find its permissions, and change <span className="font-medium text-zinc-900 dark:text-zinc-100">Local network access</span> to Allow. The setting name may vary by browser. Then reload this page and sign in again.
+              Synchron needs local network access to finish signing you in. Click below to trigger the browser permission prompt, or if you previously blocked it, change <span className="font-medium text-zinc-900 dark:text-zinc-100">Local network access</span> to Allow in your browser’s site controls.
             </p>
+            <button
+              type="button"
+              onClick={async () => {
+                await requestLocalNetworkPermission();
+                performLogin();
+              }}
+              className="mt-3 inline-flex h-8 items-center gap-1.5 rounded-lg bg-amber-500/15 px-3 text-xs font-medium text-amber-900 dark:text-amber-200 hover:bg-amber-500/25 transition-colors"
+            >
+              Allow &amp; try again
+            </button>
           </div>
         ) : isConfigFailure ? (
           <>
