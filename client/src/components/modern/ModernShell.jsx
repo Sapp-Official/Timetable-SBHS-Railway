@@ -74,6 +74,7 @@ const buildNavGroups = (isAdmin, hiddenPages = []) => {
             label: 'Account',
             items: [
                 { id: 'profile', icon: Settings },
+                { id: 'feedback', icon: MessageSquare },
                 ...(isAdmin ? [{ id: 'admin', icon: ShieldCheck }] : [])
             ].filter(item => item.id === 'admin' || !hiddenPages.includes(item.id))
         }
@@ -532,6 +533,16 @@ export const buildCommands = ({ user, setView, theme, toggleTheme, onSignOut, hi
             icon: item.icon,
             run: item.href ? () => window.open(item.href, '_blank', 'noopener') : () => setView(item.id)
         }));
+
+    if (user?.role === 'Admin') {
+        navCommands.unshift({
+            id: 'nav-transit',
+            group: 'Admin',
+            label: VIEW_LABELS.transit,
+            icon: Bus,
+            run: () => setView('transit')
+        });
+    }
 
     if (!hiddenPages.includes('canvas-links')) {
         navCommands.splice(navCommands.findIndex(c => c.group === 'Links'), 0, {
