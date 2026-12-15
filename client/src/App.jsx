@@ -1,9 +1,10 @@
 import React, { useEffect, useState, useRef, Suspense, useMemo, useCallback } from 'react';
-import Home from './components/Home';
+import Home, { NowCardPipHost } from './components/Home';
+import { useNowCardPip } from './hooks/useNowCardPip';
 import ErrorBoundary from './components/ErrorBoundary';
 import { ModernSidebar, ModernTopbar, ModernDock, CommandPalette, buildCommands, useModernShellEffects } from './components/modern/ModernShell';
 import { motion, AnimatePresence, MotionConfig, useReducedMotion } from 'framer-motion';
-import AmbientLight from './components/modern/AmbientLight';
+import AmbientLight, { festiveThemeAt } from './components/modern/AmbientLight';
 import AppBackground, { readBackground, saveBackground, isValidBackgroundUrl } from './components/modern/AppBackground';
 import CanvasLinkSuggestions from './components/CanvasLinkSuggestions';
 import { getCustomSubjectColours, setCustomSubjectColoursMap } from './utils/timetable';
@@ -198,7 +199,10 @@ function App() {
         }
     });
     const [railTimetable, setRailTimetable] = useState(() => (startDay ? peekDayTimetable(startDay) : null));
-    const [timetableKey, setTimetableKey] = useState(() => format(new Date(), 'yyyy-MM-dd'));
+    const { pipWindow, isPipOpen, canPopout, openPip, closePip } = useNowCardPip();
+    const [timetableKey, setTimetableKey] = useState(() => (
+        /^\d{4}-\d{2}-\d{2}$/.test(timetable?.date || '') ? timetable.date : null
+    ));
     const viewedDayKey = useRef(null);
     const [completeTimetable, setCompleteTimetable] = useState(() => {
         try {
@@ -811,21 +815,26 @@ function App() {
             'theme-teal',
             'theme-orange',
             'theme-sky',
+            'theme-poppy',
+            'theme-festive',
             'theme-custom'
         );
-        if (colorTheme === 'custom') {
+        const effectiveColorTheme = colorTheme === 'festive' && !Boolean(festiveThemeAt() || festiveAmbient)
+            ? 'navy'
+            : colorTheme;
+        if (effectiveColorTheme === 'custom') {
             root.classList.add('theme-custom');
             applyCustomAccent(customAccent, theme === 'dark');
         } else {
             clearCustomAccent();
-            if (colorTheme !== 'zinc') {
-                root.classList.add(`theme-${colorTheme}`);
+            if (effectiveColorTheme !== 'zinc') {
+                root.classList.add(`theme-${effectiveColorTheme}`);
             }
         }
         localStorage.setItem('color_theme', colorTheme);
         localStorage.setItem('custom_accent_color', customAccent);
         savePreferences();
-    }, [colorTheme, customAccent, theme]);
+    }, [colorTheme, customAccent, theme, festiveAmbient]);
 
     useEffect(() => {
         const meta = document.querySelector('meta[name="theme-color"]');
@@ -1242,8 +1251,9 @@ function App() {
     }, [user?.studentId, showClipboardEvents, clipboardSessions, viewDate]);
 
     const viewKey = format(viewDate, 'yyyy-MM-dd');
-    const dayTimetable = schoolDayResolved
-        ? (peekDayTimetable(viewKey) || (timetableKey === viewKey ? timetable : null))
+    const candidateTimetable = peekDayTimetable(viewKey) || (timetableKey === viewKey ? timetable : null);
+    const dayTimetable = schoolDayResolved && (!candidateTimetable?.date || candidateTimetable.date === viewKey)
+        ? candidateTimetable
         : null;
 
     const nextDay = () => setViewDateFromUser(d => addDays(d, 1));
@@ -1493,6 +1503,9 @@ function App() {
                                     onViewModeChange={setTimetableViewMode}
                                     clipboardSessions={showClipboardEvents ? clipboardSessions : []}
                                     currentWeek={currentWeekLetter}
+                                    isPipOpen={isPipOpen}
+                                    canPopout={canPopout}
+                                    onOpenPip={openPip}
                                     dayNav={timetableViewMode === 'daily' && (
                                         <>
                                         <div className="flex items-center justify-between gap-3 mb-3">
@@ -1667,6 +1680,9 @@ function App() {
                                     setCanvasLinksEnabled={setCanvasLinksEnabled}
                                     uiLook={uiLook}
                                     setUiLook={setUiLook}
+                                    ambientLight={ambientLight}
+                                    setAmbientLight={setAmbientLight}
+                                    festiveAmbient={festiveAmbient}
                                     background={background}
                                     setBackground={setBackground}
                                     onSignOut={logout}
@@ -1704,6 +1720,15 @@ function App() {
             />
 
             <CanvasLinkSuggestions disabled={hiddenPages.includes('canvas-links') || currentView === 'canvas-links'} />
+            {pipWindow && (
+                <NowCardPipHost
+                    pipWindow={pipWindow}
+                    railTimetable={railTimetable}
+                    timetableData={dayTimetable}
+                    clipboardSessions={showClipboardEvents ? clipboardSessions : []}
+                    onClose={closePip}
+                />
+            )}
         </div>
         </NotificationsContext.Provider>
         </CanvasLinksProvider>
