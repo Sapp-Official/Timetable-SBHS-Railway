@@ -276,9 +276,9 @@ const NominationsCard = ({ summary, className = '' }) => {
         .map(nomination => nomination.name))];
     if (pendingNames.length > 0) {
         const currentYearRow = rowsByYear.get(currentYear) || { year: currentYear, names: [] };
-        const existingNames = new Set(currentYearRow.names.map(item => item.name));
+        const existingPendingNames = new Set(currentYearRow.names.filter(item => item.pending).map(item => item.name));
         pendingNames.forEach(name => {
-            if (!existingNames.has(name)) currentYearRow.names.push({ name, pending: true });
+            if (!existingPendingNames.has(name)) currentYearRow.names.push({ name, pending: true });
         });
         rowsByYear.set(currentYear, currentYearRow);
     }
