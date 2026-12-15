@@ -2728,7 +2728,7 @@ registerRoutePair('/clipboard/teams/:id', requireStudentAuth, (req, res) => {
     resolveGlobalPortalApi(req, res, `clipboard/teams/${id}`, () => null);
 });
 
-registerRoutePair('/transit/stops', requireStudentAuth, async (req, res) => {
+registerRoutePair('/transit/stops', requireAdminAuth, async (req, res) => {
     try {
         const apiKey = process.env.TRANSPORT_NSW_API_KEY;
         const query = String(req.query.query || '').trim().slice(0, 100);
@@ -2756,7 +2756,7 @@ registerRoutePair('/transit/stops', requireStudentAuth, async (req, res) => {
     }
 });
 
-registerRoutePair('/transit/plan', requireStudentAuth, async (req, res) => {
+registerRoutePair('/transit/plan', requireAdminAuth, async (req, res) => {
     try {
         const apiKey = process.env.TRANSPORT_NSW_API_KEY;
         const origin = String(req.query.origin || '').trim().slice(0, 100);

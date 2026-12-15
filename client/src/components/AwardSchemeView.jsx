@@ -558,7 +558,11 @@ const PlanView = ({ summary }) => {
 
         const areaBreakdown = summary.areas.map(area => {
             const plannedPoints = plannedAwards
-                .filter(a => a.category?.name === area.name)
+                .filter(a => {
+                    if (area.id === 'all') return true;
+                    if (a.category?.group != null) return String(a.category.group) === area.id;
+                    return a.category?.name === area.name;
+                })
                 .reduce((sum, a) => sum + a.points, 0);
             const areaNominations = summary.nominationLadder.filter(n => String(n.fromGroup ?? 'all') === area.id);
             const projectedPoints = area.points + plannedPoints;

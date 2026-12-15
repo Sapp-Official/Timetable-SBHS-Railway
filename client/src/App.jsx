@@ -64,7 +64,7 @@ const STAGING_ACCESS_RESTRICTED_MESSAGE = 'Access restricted to authorized stagi
 const SUBPAGE_VIEWS = ['feedback', 'canvas-links', 'subject-colours', 'build-notes', 'privacy'];
 
 const warmPages = (isAdmin) => Object.entries(pageLoaders).forEach(([name, load]) => {
-    if (name !== 'admin' || isAdmin) load().catch(() => {});
+    if ((name !== 'admin' && name !== 'transit') || isAdmin) load().catch(() => {});
 });
 
 const authErrorMessage = (err) => {
@@ -1617,7 +1617,7 @@ function App() {
 
                             {currentView === 'calendar' && <CalendarView user={user} />}
 
-                            {currentView === 'transit' && <TransitView />}
+                            {currentView === 'transit' && user?.role === 'Admin' && <TransitView />}
 
                             {currentView === 'notices' && (
                                 <DailyNotices notices={notices} user={user} />
