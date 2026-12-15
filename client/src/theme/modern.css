@@ -283,5 +283,11 @@ html[data-app-bg="plain"] .app-shell-main {
 }
 
 /* Keep sidebar items above .app-shell-main's outer whitewash outline so both share the exact same backdrop. */
-html[data-app-bg] .app-shell-sidebar { z-index: 1; }
+html[data-app-bg] .app-shell-sidebar {
+  z-index: 1;
+  background: rgb(255 255 255 / 82%);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+html.dark[data-app-bg] .app-shell-sidebar { background: rgb(24 24 27 / 82%); }
 

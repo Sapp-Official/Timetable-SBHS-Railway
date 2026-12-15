@@ -151,7 +151,7 @@ export const ModernSidebar = ({ currentView, setView, user, hiddenPages = [] }) 
                                             onClick={() => setView(id)}
                                             aria-current={active ? 'page' : undefined}
                                             className={`group relative w-full flex items-center gap-2.5 px-2.5 py-[7px] rounded-lg text-[13.5px] transition-colors ${active
-                                                ? 'bg-white/90 dark:bg-zinc-800/90 text-zinc-900 dark:text-white'
+                                                ? 'bg-zinc-900/[0.05] dark:bg-white/[0.06] text-zinc-900 dark:text-white'
                                                 : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-900/[0.04] dark:hover:bg-white/[0.04]'
                                                 }`}
                                         >
@@ -159,7 +159,7 @@ export const ModernSidebar = ({ currentView, setView, user, hiddenPages = [] }) 
                                                 <motion.span
                                                     layoutId="m-nav-active"
                                                     transition={{ type: 'spring', stiffness: 500, damping: 40 }}
-                                                    className="absolute inset-0 rounded-lg bg-white/90 dark:bg-zinc-800/90 border border-zinc-900/[0.12] dark:border-white/[0.16] shadow-[0_1px_2px_rgb(0_0_0/0.08)]"
+                                                    className="absolute inset-0 rounded-lg bg-white dark:bg-white/[0.12] border border-zinc-900/[0.07] dark:border-white/[0.12] shadow-[0_1px_2px_rgb(0_0_0/0.05)]"
                                                 />
                                             )}
                                             <Icon size={16} strokeWidth={active ? 2.1 : 1.8} className={`relative shrink-0 ${active ? 'text-accent' : ''}`} />
