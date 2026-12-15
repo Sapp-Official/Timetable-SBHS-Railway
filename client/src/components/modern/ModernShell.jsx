@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-    Home, CalendarDays, Newspaper, Award, Clipboard, UserCheck, Settings, Mail, Bus,
+    Home, CalendarDays, Newspaper, Award, Clipboard, UserCheck, Settings, Mail, Bus, GraduationCap,
     MessageSquare, ShieldCheck, Search, Sun, Moon, Menu, ArrowRight, LogOut,
     CornerDownLeft, WifiOff, Database, BookOpen, Globe, ArrowUpRight, FileCode
 } from 'lucide-react';
@@ -43,7 +43,7 @@ const CanvasIcon = ({ size = 16, className = '' }) => (
 );
 
 const QUICK_LINKS = [
-    { id: 'link-portal', label: 'Student Portal', icon: Globe, href: 'https://student.sbhs.net.au' },
+    { id: 'link-portal', label: 'Student Portal', icon: GraduationCap, href: 'https://student.sbhs.net.au' },
     { id: 'link-canvas', label: 'Canvas', icon: CanvasIcon, href: 'https://canvas.sbhs.net.au' },
     { id: 'link-gmail', label: 'Gmail', icon: Mail, href: 'https://mail.google.com/a/student.sbhs.nsw.edu.au' }
 ];
@@ -68,6 +68,7 @@ const buildNavGroups = (isAdmin, hiddenPages = []) => {
         },
         {
             label: 'Links',
+            compactLinks: true,
             items: QUICK_LINKS
         },
         {
@@ -124,7 +125,7 @@ export const ModernSidebar = ({ currentView, setView, user, hiddenPages = [] }) 
             <nav className="flex-1 overflow-y-auto -mx-1 px-1">
                 {groups.map((group, index) => (
                     <div key={group.label} className={index > 0 ? 'mt-3 border-t border-zinc-900/[0.07] pt-3 dark:border-white/[0.07]' : ''}>
-                        <ul className="space-y-0.5">
+                        <ul className={group.compactLinks ? 'flex gap-1' : 'space-y-0.5'}>
                             {group.items.map(({ id, icon: Icon, href, label }) => {
                                 if (href) {
                                     return (
@@ -133,11 +134,12 @@ export const ModernSidebar = ({ currentView, setView, user, hiddenPages = [] }) 
                                                 href={href}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
-                                                className="group relative w-full flex items-center gap-2.5 px-2.5 py-[7px] rounded-lg text-[13.5px] transition-colors text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-900/[0.04] dark:hover:bg-white/[0.04]"
+                                                title={label}
+                                                aria-label={label}
+                                                className={`group relative ${group.compactLinks ? 'flex-1 justify-center px-2 py-2' : 'w-full gap-2.5 px-2.5 py-[7px]'} flex items-center rounded-lg text-[13.5px] transition-colors text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-900/[0.04] dark:hover:bg-white/[0.04]`}
                                             >
                                                 <Icon size={16} strokeWidth={1.8} className="shrink-0" />
-                                                <span className="flex-1 text-left font-medium">{label}</span>
-                                                <ArrowUpRight size={13} className="opacity-0 -translate-x-0.5 group-hover:opacity-60 group-hover:translate-x-0 transition" />
+                                                {!group.compactLinks && <><span className="flex-1 text-left font-medium">{label}</span><ArrowUpRight size={13} className="opacity-0 -translate-x-0.5 group-hover:opacity-60 group-hover:translate-x-0 transition" /></>}
                                             </a>
                                         </li>
                                     );
@@ -533,16 +535,6 @@ export const buildCommands = ({ user, setView, theme, toggleTheme, onSignOut, hi
             icon: item.icon,
             run: item.href ? () => window.open(item.href, '_blank', 'noopener') : () => setView(item.id)
         }));
-
-    if (user?.role === 'Admin') {
-        navCommands.unshift({
-            id: 'nav-transit',
-            group: 'Admin',
-            label: VIEW_LABELS.transit,
-            icon: Bus,
-            run: () => setView('transit')
-        });
-    }
 
     if (!hiddenPages.includes('canvas-links')) {
         navCommands.splice(navCommands.findIndex(c => c.group === 'Links'), 0, {
