@@ -275,14 +275,12 @@ html.dark[data-app-bg="plain"] { --app-bg-top: .5; --app-bg-bottom: .28; }
 
 html[data-app-bg] .app-shell-main {
   background-color: rgb(var(--m-panel) / .62);
-  outline: 100vmax solid rgb(var(--m-page) / .88);
+  outline: 100vmax solid rgb(255 255 255 / 82%);
 }
-html[data-app-bg="plain"] .app-shell-main {
-  background-color: rgb(var(--m-panel) / .78);
-  outline-color: rgb(var(--m-page) / .92);
-}
+html.dark[data-app-bg] .app-shell-main { outline-color: rgb(24 24 27 / 82%); }
+html[data-app-bg="plain"] .app-shell-main { background-color: rgb(var(--m-panel) / .78); }
 
-/* Keep sidebar items above .app-shell-main's outer whitewash outline so both share the exact same backdrop. */
+/* Sidebar whitewash-blur; .app-shell-main's outline carries the same tint over the outer margin. */
 html[data-app-bg] .app-shell-sidebar {
   z-index: 1;
   background: rgb(255 255 255 / 82%);
