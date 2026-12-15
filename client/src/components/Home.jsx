@@ -194,7 +194,7 @@ const ViewModeToggle = ({ viewMode, onViewModeChange }) => {
     }, [viewMode]);
 
     return (
-        <div className="paper-toggle-track relative flex items-center p-0.5 rounded-lg bg-zinc-900/[0.05] dark:bg-white/[0.06] mt-4 md:mt-0 md:shrink-0 w-fit md:w-auto">
+        <div className="paper-toggle-track relative flex items-center p-0.5 rounded-lg bg-zinc-900/[0.05] dark:bg-white/[0.06] mt-2.5 md:mt-0 md:shrink-0 w-fit md:w-auto">
             {pill && (
                 <span
                     aria-hidden="true"
@@ -725,7 +725,7 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
                                 : <>{getGreeting(now.getHours())}, <span className={`look-swipe text-accent${animateGreeting ? ' look-swipe--animate' : ''}`}>{user?.givenName || 'there'}</span></>}
                         </h1>
                         {showScanPill && (
-                            <p className={`mt-1.5 inline-flex max-w-full items-center gap-1.5 rounded-full px-2 py-1.5 text-xs font-semibold leading-tight md:px-2.5 md:py-1 ${scanPillTone}`}>
+                            <p className={`mt-2.5 inline-flex max-w-full items-center gap-1.5 rounded-full px-2 py-1.5 text-xs font-semibold leading-tight md:px-2.5 md:py-1 ${scanPillTone}`}>
                                 <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${scanDotTone}`} />
                                 <span>{afterSchool
                                     ? `${format(addDays(now, 1), 'EEE d MMM')} · ${shownScanIn.state === 'scanned' ? `Scanned on at ${shownScanIn.time || 'time unavailable'}` : 'Not scanned yet'}`
