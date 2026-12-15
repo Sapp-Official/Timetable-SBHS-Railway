@@ -125,18 +125,18 @@ export const ModernSidebar = ({ currentView, setView, user, hiddenPages = [] }) 
             <nav className="flex-1 overflow-y-auto -mx-1 px-1">
                 {groups.map((group, index) => (
                     <div key={group.label} className={index > 0 ? 'mt-3 border-t border-zinc-900/[0.07] pt-3 dark:border-white/[0.07]' : ''}>
-                        <ul className={group.compactLinks ? 'flex gap-1' : 'space-y-0.5'}>
+                        <ul className={group.compactLinks ? 'flex w-full' : 'space-y-0.5'}>
                             {group.items.map(({ id, icon: Icon, href, label }) => {
                                 if (href) {
                                     return (
-                                        <li key={id}>
+                                        <li key={id} className={group.compactLinks ? 'flex-1 min-w-0' : undefined}>
                                             <a
                                                 href={href}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 title={label}
                                                 aria-label={label}
-                                                className={`group relative ${group.compactLinks ? 'flex-1 justify-center px-2 py-2' : 'w-full gap-2.5 px-2.5 py-[7px]'} flex items-center rounded-lg text-[13.5px] transition-colors text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-900/[0.04] dark:hover:bg-white/[0.04]`}
+                                                className={`group relative ${group.compactLinks ? 'w-full justify-center px-2 py-2' : 'w-full gap-2.5 px-2.5 py-[7px]'} flex items-center rounded-lg text-[13.5px] transition-colors text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-900/[0.04] dark:hover:bg-white/[0.04]`}
                                             >
                                                 <Icon size={16} strokeWidth={1.8} className="shrink-0" />
                                                 {!group.compactLinks && <><span className="flex-1 text-left font-medium">{label}</span><ArrowUpRight size={13} className="opacity-0 -translate-x-0.5 group-hover:opacity-60 group-hover:translate-x-0 transition" /></>}
