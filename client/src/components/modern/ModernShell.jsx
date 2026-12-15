@@ -129,14 +129,14 @@ export const ModernSidebar = ({ currentView, setView, user, hiddenPages = [] }) 
                             {group.items.map(({ id, icon: Icon, href, label }) => {
                                 if (href) {
                                     return (
-                                        <li key={id} className={group.compactLinks ? 'flex-1 min-w-0' : undefined}>
+                                        <li key={id} className={group.compactLinks ? 'flex-1 basis-0 min-w-0' : undefined}>
                                             <a
                                                 href={href}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 title={label}
                                                 aria-label={label}
-                                                className={`group relative ${group.compactLinks ? 'w-full justify-center border border-zinc-900/[0.07] dark:border-white/[0.08] bg-zinc-900/[0.025] dark:bg-white/[0.025] px-2 py-2.5 hover:bg-zinc-900/[0.06] dark:hover:bg-white/[0.07]' : 'w-full gap-2.5 px-2.5 py-[7px]'} flex items-center rounded-lg text-[13.5px] transition-colors text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-900/[0.04] dark:hover:bg-white/[0.04]`}
+                                                className={`group relative ${group.compactLinks ? 'w-full h-10 justify-center px-3' : 'w-full gap-2.5 px-2.5 py-[7px]'} flex items-center rounded-lg text-[13.5px] transition-colors text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-900/[0.04] dark:hover:bg-white/[0.04]`}
                                             >
                                                 <Icon size={group.compactLinks && id === 'link-portal' ? 19 : 16} strokeWidth={1.8} className="shrink-0" />
                                                 {!group.compactLinks && <><span className="flex-1 text-left font-medium">{label}</span><ArrowUpRight size={13} className="opacity-0 -translate-x-0.5 group-hover:opacity-60 group-hover:translate-x-0 transition" /></>}
