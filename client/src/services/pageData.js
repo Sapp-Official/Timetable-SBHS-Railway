@@ -14,6 +14,9 @@ import {
     fetchGlobalNominations,
     fetchGlobalPrizes,
     fetchStudentClipboardAttendance,
+    fetchStudentAbsences,
+    fetchStudentScanIns,
+    fetchAbsenceReasons,
     fetchStudentPreExplainedAbsences,
     fetchStudentClipboardSessions,
     fetchStudentClipboardTeams
@@ -153,13 +156,13 @@ export const calendarPage = (studentId, monthDate) => ({
 
 const settle = (promise, fallback) => promise.then(value => ({ ok: true, value }), () => ({ ok: false, value: fallback }));
 
-export const awardsPage = (studentId) => ({
+export const awardsPage = (studentId, yearGroup) => ({
     key: `awards:${studentId}`,
     load: async (previous) => {
         const results = await Promise.all([
             settle(fetchStudentAwards(studentId), previous?.awards ?? []),
             settle(fetchStudentBadges(studentId), previous?.badges ?? []),
-            settle(fetchStudentDecorations(studentId), previous?.decorations ?? []),
+            settle(fetchStudentDecorations(studentId, yearGroup), previous?.decorations ?? []),
             settle(fetchStudentPrizes(studentId), previous?.prizes ?? []),
             settle(fetchStudentRollover(studentId), previous?.rollover ?? null),
             settle(fetchGlobalAwards(), previous?.catalog ?? []),
@@ -212,6 +215,21 @@ export const clipboardPage = (studentId) => ({
     }
 });
 
+export const attendancePage = (studentId, year = new Date().getFullYear()) => ({
+    key: `attendance:v1:${studentId}:${year}`,
+    load: async (previous) => {
+        const range = { from: `${year}-01-01`, to: `${year}-12-31` };
+        const results = await Promise.all([
+            settle(fetchStudentAbsences(studentId, range), previous?.absences ?? []),
+            settle(fetchStudentScanIns(studentId, range), previous?.scanIns ?? []),
+            settle(fetchAbsenceReasons(), previous?.reasons ?? [])
+        ]);
+        if (!results.slice(0, 2).some(r => r.ok)) throw new Error('Attendance unavailable');
+        const [absences, scanIns, reasons] = results.map(r => r.value);
+        return { absences, scanIns, reasons };
+    }
+});
+
 export const prefetchPages = async ({ studentId, hiddenPages = [] }) => {
     const connection = navigator.connection;
     const slow = connection?.saveData || /(^|-)2g$/.test(connection?.effectiveType || '');
@@ -221,6 +239,7 @@ export const prefetchPages = async ({ studentId, hiddenPages = [] }) => {
         !hiddenPages.includes('calendar') && calendarPage(studentId, new Date()),
         !hiddenPages.includes('awards') && awardsPage(studentId),
         !hiddenPages.includes('clipboard') && clipboardPage(studentId),
+        !hiddenPages.includes('attendance') && attendancePage(studentId),
         termsPage()
     ].filter(Boolean);
 

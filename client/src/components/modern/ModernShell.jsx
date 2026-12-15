@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-    Home, CalendarDays, Newspaper, Award, Clipboard, Settings, Mail,
+    Home, CalendarDays, Newspaper, Award, Clipboard, UserCheck, Settings, Mail, Bus, GraduationCap,
     MessageSquare, ShieldCheck, Search, Sun, Moon, Menu, ArrowRight, LogOut,
     CornerDownLeft, WifiOff, Database, BookOpen, Globe, ArrowUpRight, FileCode
 } from 'lucide-react';
@@ -11,9 +11,11 @@ export const VIEW_LABELS = {
     home: 'My Synchron',
     timetable: 'Timetable',
     calendar: 'Calendar',
+    transit: 'Transit',
     notices: 'Notices',
     awards: 'Awards',
     clipboard: 'Clipboard',
+    attendance: 'Attendance',
     profile: 'Settings',
     feedback: 'Feedback',
     'canvas-links': 'Canvas Links',
@@ -41,7 +43,7 @@ const CanvasIcon = ({ size = 16, className = '' }) => (
 );
 
 const QUICK_LINKS = [
-    { id: 'link-portal', label: 'Student Portal', icon: Globe, href: 'https://student.sbhs.net.au' },
+    { id: 'link-portal', label: 'Student Portal', icon: GraduationCap, href: 'https://student.sbhs.net.au' },
     { id: 'link-canvas', label: 'Canvas', icon: CanvasIcon, href: 'https://canvas.sbhs.net.au' },
     { id: 'link-gmail', label: 'Gmail', icon: Mail, href: 'https://mail.google.com/a/student.sbhs.nsw.edu.au' }
 ];
@@ -49,19 +51,24 @@ const QUICK_LINKS = [
 const buildNavGroups = (isAdmin, hiddenPages = []) => {
     return [
         {
+            label: 'Links',
+            compactLinks: true,
+            items: QUICK_LINKS
+        },
+        {
             label: 'Workspace',
             items: [
                 { id: 'home', icon: Home },
                 { id: 'calendar', icon: CalendarDays },
-                { id: 'notices', icon: Newspaper }
+                { id: 'notices', icon: Newspaper },
+                { id: 'attendance', icon: UserCheck }
             ].filter(item => !hiddenPages.includes(item.id))
         },
         {
             label: 'School',
             items: [
                 { id: 'awards', icon: Award },
-                { id: 'clipboard', icon: Clipboard },
-                ...QUICK_LINKS
+                { id: 'clipboard', icon: Clipboard }
             ].filter(item => !hiddenPages.includes(item.id))
         },
         {
@@ -77,7 +84,7 @@ const buildNavGroups = (isAdmin, hiddenPages = []) => {
 
 const initialsOf = (user) => `${user?.givenName?.[0] || ''}${user?.surname?.[0] || ''}`.toUpperCase() || 'S';
 
-const IS_STAGING_HOST = typeof window !== 'undefined' && window.location.hostname === 'staging.synchron.work';
+export const IS_STAGING_HOST = typeof window !== 'undefined' && window.location.hostname === 'staging.synchron.work';
 export const StagingBadge = ({ className = '' }) => IS_STAGING_HOST ? (
     <span className={`inline-flex shrink-0 items-center rounded-full border border-amber-500/20 bg-amber-500/[0.08] px-1.5 py-0.5 font-mono text-[9px] font-medium uppercase tracking-[0.12em] text-amber-700 dark:text-amber-300 ${className}`}>
         Staging
@@ -108,7 +115,7 @@ export const ModernSidebar = ({ currentView, setView, user, hiddenPages = [] }) 
     };
 
     return (
-        <aside className="hidden md:flex w-60 shrink-0 flex-col h-[100dvh] sticky top-0 px-3 pt-4 pb-3 select-none">
+        <aside className="app-shell-sidebar hidden md:flex w-60 shrink-0 flex-col h-[100dvh] sticky top-0 px-3 pt-4 pb-3 select-none">
             <button onClick={() => setView('home')} className="flex items-center gap-2.5 px-2.5 py-1.5 mb-5 text-left">
                 <BrandMark />
                 <span className="text-[15px] font-semibold tracking-tight text-zinc-900 dark:text-white">Synchron</span>
@@ -118,20 +125,21 @@ export const ModernSidebar = ({ currentView, setView, user, hiddenPages = [] }) 
             <nav className="flex-1 overflow-y-auto -mx-1 px-1">
                 {groups.map((group, index) => (
                     <div key={group.label} className={index > 0 ? 'mt-3 border-t border-zinc-900/[0.07] pt-3 dark:border-white/[0.07]' : ''}>
-                        <ul className="space-y-0.5">
+                        <ul className={group.compactLinks ? 'flex w-full' : 'space-y-0.5'}>
                             {group.items.map(({ id, icon: Icon, href, label }) => {
                                 if (href) {
                                     return (
-                                        <li key={id}>
+                                        <li key={id} className={group.compactLinks ? 'flex-1 basis-0 min-w-0' : undefined}>
                                             <a
                                                 href={href}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
-                                                className="group relative w-full flex items-center gap-2.5 px-2.5 py-[7px] rounded-lg text-[13.5px] transition-colors text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-900/[0.04] dark:hover:bg-white/[0.04]"
+                                                title={label}
+                                                aria-label={label}
+                                                className={`group relative ${group.compactLinks ? 'w-full h-10 justify-center px-3' : 'w-full gap-2.5 px-2.5 py-[7px]'} flex items-center rounded-lg text-[13.5px] transition-colors text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-900/[0.04] dark:hover:bg-white/[0.04]`}
                                             >
-                                                <Icon size={16} strokeWidth={1.8} className="shrink-0" />
-                                                <span className="flex-1 text-left font-medium">{label}</span>
-                                                <ArrowUpRight size={13} className="opacity-0 -translate-x-0.5 group-hover:opacity-60 group-hover:translate-x-0 transition" />
+                                                <Icon size={group.compactLinks && id === 'link-portal' ? 19 : 16} strokeWidth={1.8} className="shrink-0" />
+                                                {!group.compactLinks && <><span className="flex-1 text-left font-medium">{label}</span><ArrowUpRight size={13} className="opacity-0 -translate-x-0.5 group-hover:opacity-60 group-hover:translate-x-0 transition" /></>}
                                             </a>
                                         </li>
                                     );
@@ -143,7 +151,7 @@ export const ModernSidebar = ({ currentView, setView, user, hiddenPages = [] }) 
                                             onClick={() => setView(id)}
                                             aria-current={active ? 'page' : undefined}
                                             className={`group relative w-full flex items-center gap-2.5 px-2.5 py-[7px] rounded-lg text-[13.5px] transition-colors ${active
-                                                ? 'text-zinc-900 dark:text-white'
+                                                ? 'bg-zinc-900/[0.05] dark:bg-white/[0.06] text-zinc-900 dark:text-white'
                                                 : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-900/[0.04] dark:hover:bg-white/[0.04]'
                                                 }`}
                                         >
@@ -346,7 +354,7 @@ export const CommandPalette = ({ open, onClose, commands, quickActions = [], foc
     const filtered = useMemo(() => {
         const searchQuery = isMobile ? '' : query.trim().toLowerCase();
         const pool = isMobile
-            ? commands.filter(c => c.group === 'Admin' || c.group === 'Actions' || c.group === 'Account')
+            ? commands.filter(c => c.group === 'Admin' || c.group === 'Actions' || c.group === 'Account' || c.id === 'nav-transit' || c.id === 'nav-attendance')
             : commands;
         if (!searchQuery) return pool;
         return pool.filter(c => `${c.label} ${c.group} ${c.keywords || ''}`.toLowerCase().includes(searchQuery));

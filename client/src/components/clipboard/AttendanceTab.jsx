@@ -110,7 +110,7 @@ const AttendanceTab = ({ attendance, preExplained, refreshing, onRefresh }) => {
         <section className="nf-att">
             <header className="nf-att__head">
                 <div>
-                    <h2 className="nf-att__title">Attendance</h2>
+                    <h2 className="nf-att__title">Sport &amp; Extracurricular Attendance</h2>
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
                     <a

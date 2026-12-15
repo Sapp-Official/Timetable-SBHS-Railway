@@ -73,7 +73,7 @@ const sampleStats = () => {
     });
     if (statsHistory.length > MAX_HISTORY) statsHistory.shift();
 };
-setInterval(sampleStats, 10000).unref();
+setInterval(sampleStats, 60000).unref();
 
 const isDbEnabled = db.hasDb();
 if (!isDbEnabled) {
@@ -1022,16 +1022,49 @@ const sendFeedbackNotificationEmail = async ({ ticketNumber, studentId, studentN
     }
 };
 
+const MAX_FEEDBACK_ATTACHMENT_FILE_BYTES = 2 * 1024 * 1024;
+const MAX_FEEDBACK_ATTACHMENT_BYTES = 4 * 1024 * 1024;
+const MAX_FEEDBACK_DETAILS_LENGTH = 20_000;
+
 const feedbackUpload = multer({
     storage: multer.memoryStorage(),
-    limits: { fileSize: 10 * 1024 * 1024 }, // 10 MB
+    limits: {
+        fileSize: MAX_FEEDBACK_ATTACHMENT_FILE_BYTES,
+        files: 5,
+        fields: 3,
+        fieldSize: 128 * 1024
+    },
     fileFilter: (_req, file, cb) => {
-        const allowed = /^image\/(jpeg|png|gif|webp)|video\/(mp4|webm|quicktime)$/;
-        cb(null, allowed.test(file.mimetype));
+        const allowed = /^image\/(jpeg|png|webp)$/;
+        if (!allowed.test(file.mimetype)) return cb(new multer.MulterError('LIMIT_UNEXPECTED_FILE', file.fieldname));
+        cb(null, true);
     }
 });
 
-app.post('/api/feedback', requireStudentAuth, feedbackUpload.array('attachments', 5), async (req, res) => {
+const isValidScreenshotFile = (file) => {
+    const buffer = file.buffer;
+    if (!buffer || buffer.length < 12) return false;
+    if (file.mimetype === 'image/jpeg') return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+    if (file.mimetype === 'image/png') return buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+    if (file.mimetype === 'image/webp') return buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP';
+    return false;
+};
+
+const validateFeedbackUpload = (req, res, next) => {
+    if ((req.files || []).some((file) => !isValidScreenshotFile(file))) {
+        return res.status(400).json({ error: 'Only valid JPEG, PNG, or WebP screenshots are allowed.' });
+    }
+    const totalAttachmentBytes = (req.files || []).reduce((total, file) => total + file.size, 0);
+    if (totalAttachmentBytes > MAX_FEEDBACK_ATTACHMENT_BYTES) {
+        return res.status(413).json({ error: 'Attachments must total no more than 4 MB.' });
+    }
+    if (String(req.body?.details || '').length > MAX_FEEDBACK_DETAILS_LENGTH) {
+        return res.status(400).json({ error: 'Feedback details must be 20,000 characters or fewer.' });
+    }
+    next();
+};
+
+app.post('/api/feedback', requireStudentAuth, feedbackUpload.array('attachments', 5), validateFeedbackUpload, async (req, res) => {
     try {
         const studentId = String(req.user.studentId);
         const category = String(req.body?.category || '').toLowerCase().trim();
@@ -2554,6 +2587,15 @@ const registerRoutePair = (path, middleware, handler) => {
     app.get(`/api${path}`, middleware, handler);
 };
 
+registerRoutePair('/attendance/absence-reasons', requireStudentAuth, (req, res) => {
+    resolveGlobalPortalApi(req, res, 'attendance/absence-reasons', () => []);
+});
+
+registerRoutePair('/attendance/absence-reasons/:id', requireStudentAuth, (req, res) => {
+    const id = encodeURIComponent(req.params.id);
+    resolveGlobalPortalApi(req, res, `attendance/absence-reasons/${id}`, () => null);
+});
+
 registerRoutePair('/students/:studentId/attendance/absences', requireStudentAuth, (req, res) => {
     resolveStudentPortalApi(req, res, 'attendance/absences', (user) => []);
 });
@@ -2702,136 +2744,146 @@ registerRoutePair('/clipboard/teams/:id', requireStudentAuth, (req, res) => {
     resolveGlobalPortalApi(req, res, `clipboard/teams/${id}`, () => null);
 });
 
-registerRoutePair('/transit/departures', requireStudentAuth, async (req, res) => {
+registerRoutePair('/transit/stops', requireAdminAuth, async (req, res) => {
     try {
-        const studentId = String(req.user.studentId);
-        const dbUser = await getUserById(studentId);
-        if (!dbUser) {
-            return res.status(404).json({ error: 'User not found' });
-        }
-
-        const { stopName = 'Moore Park Light Rail' } = req.query;
-        const stopToQuery = stopName;
         const apiKey = process.env.TRANSPORT_NSW_API_KEY;
+        const query = String(req.query.query || '').trim().slice(0, 100);
+        if (query.length < 2) return res.json([]);
+        if (!apiKey) return res.status(503).json({ error: 'transit_not_configured' });
 
-        if (apiKey) {
-            console.log(`[transit] Querying TfNSW APIs for: "${stopToQuery}" `);
-
-            const stopFinderUrl = new URL('https://api.transport.nsw.gov.au/v1/tp/stop_finder');
-            stopFinderUrl.searchParams.append('outputFormat', 'rapidJSON');
-            stopFinderUrl.searchParams.append('type_sf', 'any');
-            stopFinderUrl.searchParams.append('name_sf', stopToQuery);
-            stopFinderUrl.searchParams.append('TfNSWStopFinder', 'true');
-
-            const stopFinderRes = await fetch(stopFinderUrl.toString(), {
-                headers: { 'Authorization': `Apikey ${apiKey}` }
-            });
-
-            if (!stopFinderRes.ok) {
-                throw new Error(`Stop Finder failed with status ${stopFinderRes.status}`);
-            }
-
-            const stopFinderData = await stopFinderRes.json();
-            const points = stopFinderData.stopFinder?.points || [];
-
-            const matchedPoint = points.find(p => p.type === 'stop' || p.type === 'station') || points[0];
-
-            if (!matchedPoint || !matchedPoint.id) {
-                return res.json([]);
-            }
-
-            const stopId = matchedPoint.id;
-            console.log(`[transit] Resolved stop ID: ${stopId} (${matchedPoint.name})`);
-
-            const depMonUrl = new URL('https://api.transport.nsw.gov.au/v1/tp/departure_mon');
-            depMonUrl.searchParams.append('outputFormat', 'rapidJSON');
-            depMonUrl.searchParams.append('coordOutputFormat', 'EPSG:4326');
-            depMonUrl.searchParams.append('mode', 'direct');
-            depMonUrl.searchParams.append('type_dm', 'stop');
-            depMonUrl.searchParams.append('name_dm', stopId);
-            depMonUrl.searchParams.append('TfNSWDM', 'true');
-
-            const depMonRes = await fetch(depMonUrl.toString(), {
-                headers: { 'Authorization': `Apikey ${apiKey}` }
-            });
-
-            if (!depMonRes.ok) {
-                throw new Error(`Departure Monitor failed with status ${depMonRes.status}`);
-            }
-
-            const depMonData = await depMonRes.json();
-            const stopEvents = depMonData.stopEvents || [];
-
-            const now = new Date();
-            const departures = stopEvents.map(event => {
-                const planned = new Date(event.departureTimePlanned);
-                const estimated = event.departureTimeEstimated ? new Date(event.departureTimeEstimated) : null;
-                const actualTime = estimated || planned;
-                const diffMs = actualTime - now;
-                const minutes = Math.max(0, Math.round(diffMs / 60000));
-
-                const route = event.transportation?.number || event.transportation?.name || 'Bus';
-                let type = 'Bus';
-                if (route.startsWith('L') && !isNaN(route.substring(1))) {
-                    type = 'Light Rail';
-                } else if (route.startsWith('T') && !isNaN(route.substring(1))) {
-                    type = 'Train';
-                }
-
-                return {
-                    route,
-                    destination: event.transportation?.destination?.name || 'Unknown',
-                    minutes,
-                    realtime: !!event.departureTimeEstimated,
-                    type
-                };
-            });
-
-            return res.json(departures.slice(0, 10));
-        } else {
-            const nowMs = Date.now();
-            const getMockMinutes = (interval, offset) => {
-                const cycle = interval * 60 * 1000;
-                const elapsed = (nowMs + offset * 60 * 1000) % cycle;
-                return Math.max(0, Math.round((cycle - elapsed) / 60000));
-            };
-
-            let departures = [];
-            const cleanStopName = stopToQuery.toLowerCase();
-            if (cleanStopName.includes('moore') || cleanStopName.includes('park')) {
-                departures = [
-                    { route: 'L2', destination: 'Circular Quay via Central', minutes: getMockMinutes(10, 0), realtime: true, type: 'Light Rail' },
-                    { route: 'L3', destination: 'Circular Quay via Central', minutes: getMockMinutes(12, 3), realtime: true, type: 'Light Rail' },
-                    { route: 'L2', destination: 'Randwick', minutes: getMockMinutes(10, 5), realtime: true, type: 'Light Rail' },
-                    { route: 'L3', destination: 'Kingsford', minutes: getMockMinutes(12, 8), realtime: true, type: 'Light Rail' },
-                    { route: '396', destination: 'Circular Quay', minutes: getMockMinutes(15, 2), realtime: false, type: 'Bus' },
-                    { route: '374', destination: 'Central Pitt St', minutes: getMockMinutes(20, 11), realtime: true, type: 'Bus' }
-                ];
-            } else if (cleanStopName.includes('central')) {
-                departures = [
-                    { route: 'T1', destination: 'Hornsby via Chatswood', minutes: getMockMinutes(6, 1), realtime: true, type: 'Train' },
-                    { route: 'T2', destination: 'Parramatta', minutes: getMockMinutes(8, 2), realtime: true, type: 'Train' },
-                    { route: 'T8', destination: 'Macarthur via Airport', minutes: getMockMinutes(10, 4), realtime: true, type: 'Train' },
-                    { route: 'L2', destination: 'Randwick', minutes: getMockMinutes(10, 0), realtime: true, type: 'Light Rail' },
-                    { route: 'L3', destination: 'Kingsford', minutes: getMockMinutes(12, 2), realtime: true, type: 'Light Rail' }
-                ];
-            } else {
-                departures = [
-                    { route: '396', destination: 'City Circular Quay', minutes: getMockMinutes(15, 0), realtime: true, type: 'Bus' },
-                    { route: '373', destination: 'Coogee Beach', minutes: getMockMinutes(12, 4), realtime: true, type: 'Bus' },
-                    { route: 'L2', destination: 'Circular Quay', minutes: getMockMinutes(10, 5), realtime: true, type: 'Light Rail' }
-                ];
-            }
-            departures.sort((a, b) => a.minutes - b.minutes);
-
-            return res.json(departures);
-        }
-    } catch (e) {
-        console.error('Transit API error:', e);
-        res.status(500).json({ error: 'Failed to fetch transit departures' });
+        const url = new URL('https://api.transport.nsw.gov.au/v1/tp/stop_finder');
+        url.searchParams.set('outputFormat', 'rapidJSON');
+        url.searchParams.set('coordOutputFormat', 'EPSG:4326');
+        url.searchParams.set('type_sf', 'any');
+        url.searchParams.set('name_sf', query);
+        url.searchParams.set('anyMaxSizeHitList', '8');
+        url.searchParams.set('TfNSWSF', 'true');
+        const response = await fetch(url, { headers: { Authorization: `Apikey ${apiKey}` } });
+        if (!response.ok) throw new Error(`Stop Finder failed (${response.status})`);
+        const data = await response.json();
+        const locations = Array.isArray(data.locations) ? data.locations : [];
+        const priority = { station: 0, stop: 1, platform: 1.5, poi: 2, point: 2 };
+        return res.json(locations.filter(location => location.id && location.name)
+            .sort((a, b) => (priority[a.type] ?? 3) - (priority[b.type] ?? 3))
+            .slice(0, 8).map(({ id, name, disassembledName, type }) => ({ id, name, disassembledName, type })));
+    } catch (error) {
+        console.error('Transit stop search failed:', error);
+        return res.status(502).json({ error: 'stop_search_failed' });
     }
 });
 
+registerRoutePair('/transit/plan', requireAdminAuth, async (req, res) => {
+    try {
+        const apiKey = process.env.TRANSPORT_NSW_API_KEY;
+        const origin = String(req.query.origin || '').trim().slice(0, 100);
+        const destination = String(req.query.destination || '').trim().slice(0, 100);
+        const requestedTime = req.query.when ? new Date(req.query.when) : new Date();
+        if (!origin || !destination) return res.status(400).json({ error: 'origin_and_destination_required' });
+        if (Number.isNaN(requestedTime.getTime())) return res.status(400).json({ error: 'invalid_time' });
+        if (!apiKey) return res.status(503).json({ error: 'transit_not_configured' });
+
+        const parts = new Intl.DateTimeFormat('en-AU', {
+            timeZone: 'Australia/Sydney', year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+        }).formatToParts(requestedTime).reduce((result, part) => ({ ...result, [part.type]: part.value }), {});
+        const url = new URL('https://api.transport.nsw.gov.au/v1/tp/trip');
+        url.searchParams.set('outputFormat', 'rapidJSON');
+        url.searchParams.set('coordOutputFormat', 'EPSG:4326');
+        url.searchParams.set('depArrMacro', req.query.arriveBy === '1' ? 'arr' : 'dep');
+        url.searchParams.set('itdDate', `${parts.year}${parts.month}${parts.day}`);
+        url.searchParams.set('itdTime', `${parts.hour}${parts.minute}`);
+        url.searchParams.set('calcNumberOfTrips', '6');
+        url.searchParams.set('type_origin', 'any');
+        url.searchParams.set('name_origin', origin);
+        url.searchParams.set('type_destination', 'any');
+        url.searchParams.set('name_destination', destination);
+        url.searchParams.set('TfNSWTR', 'true');
+        const requestedModes = String(req.query.modes || '')
+            .split(',')
+            .map(value => Number(value.trim()))
+            .filter(value => [1, 2, 4, 5, 7, 9, 11].includes(value))
+            .slice(0, 7);
+        if (requestedModes.length) {
+            url.searchParams.set('includedMeans', 'checkbox');
+            requestedModes.forEach(mot => url.searchParams.set(`inclMOT_${mot}`, '1'));
+        }
+        const response = await fetch(url, { headers: { Authorization: `Apikey ${apiKey}` } });
+        if (!response.ok) throw new Error(`Trip Planner failed (${response.status})`);
+        const data = await response.json();
+        const journeys = (Array.isArray(data.journeys) ? data.journeys : []).slice(0, 6).map(journey => ({
+            interchanges: journey.interchanges || 0,
+            isAdditional: Boolean(journey.isAdditional),
+            legs: (journey.legs || []).slice(0, 8).map(leg => ({
+                duration: Number(leg.duration) || 0,
+                origin: {
+                    id: leg.origin?.id,
+                    name: leg.origin?.name,
+                    disassembledName: leg.origin?.disassembledName,
+                    departureTimePlanned: leg.origin?.departureTimePlanned,
+                    departureTimeEstimated: leg.origin?.departureTimeEstimated || null
+                },
+                destination: {
+                    id: leg.destination?.id,
+                    name: leg.destination?.name,
+                    disassembledName: leg.destination?.disassembledName,
+                    arrivalTimePlanned: leg.destination?.arrivalTimePlanned,
+                    arrivalTimeEstimated: leg.destination?.arrivalTimeEstimated || null
+                },
+                stopSequence: (leg.stopSequence || []).slice(0, 20).map(stop => ({
+                    id: stop.id,
+                    name: stop.name,
+                    disassembledName: stop.disassembledName,
+                    arrivalTimePlanned: stop.arrivalTimePlanned,
+                    departureTimePlanned: stop.departureTimePlanned,
+                    platform: stop.properties?.platformName || stop.properties?.plannedPlatformName || stop.properties?.platform || null
+                })),
+                incidentAlerts: (leg.infos || []).filter(info => {
+                    const links = Array.isArray(info.infoLinks) ? info.infoLinks : [];
+                    const infoTypes = [info.type, info.properties?.infoType, ...links.map(link => link.properties?.infoType)]
+                        .map(type => String(type || '').toLowerCase());
+                    const incidentMarked = infoTypes.some(type => type === 'tripmessage' || type.includes('incident'))
+                        || Boolean(info.properties?.incidentDateTime)
+                        || links.some(link => Boolean(link.properties?.incidentDateTime));
+                    return incidentMarked;
+                }).sort((a, b) => {
+                    const isTripMessage = info => {
+                        const links = Array.isArray(info.infoLinks) ? info.infoLinks : [];
+                        return [info.type, info.properties?.infoType, ...links.map(link => link.properties?.infoType)]
+                            .some(type => String(type || '').toLowerCase() === 'tripmessage');
+                    };
+                    return Number(isTripMessage(b)) - Number(isTripMessage(a));
+                }).slice(0, 3).map(info => {
+                    const link = Array.isArray(info.infoLinks) ? info.infoLinks[0] : null;
+                    const infoTypes = [info.type, info.properties?.infoType, ...(Array.isArray(info.infoLinks) ? info.infoLinks.map(item => item.properties?.infoType) : [])]
+                        .map(type => String(type || '').toLowerCase());
+                    const isTripMessage = infoTypes.some(type => type === 'tripmessage');
+                    const title = String(info.subtitle || link?.subtitle || link?.urlText || 'Service incident').slice(0, 240);
+                    const detail = String(isTripMessage ? info.content || link?.content || info.properties?.speechText || '' : link?.content || link?.additionalContent || '')
+                        .replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 500);
+                    return {
+                        type: isTripMessage ? 'tripMessage' : 'incident',
+                        title,
+                        detail
+                    };
+                }),
+                platform: leg.origin?.properties?.platformName || leg.origin?.properties?.plannedPlatformName || null,
+                transportation: leg.transportation ? {
+                    name: leg.transportation.name,
+                    disassembledName: leg.transportation.disassembledName,
+                    number: leg.transportation.number,
+                    product: {
+                        name: leg.transportation.product?.name,
+                        class: leg.transportation.product?.class
+                    }
+                } : null
+            }))
+        }));
+        return res.json({ journeys });
+    } catch (error) {
+        console.error('Transit trip planning failed:', error);
+        return res.status(502).json({ error: 'trip_planning_failed' });
+    }
+});
 const SBHS_TOKEN_ENDPOINT = 'https://auth.sbhs.net.au/token';
 const envFirst = (...names) => names.map(n => String(process.env[n] || '').trim()).find(Boolean) || '';
 const tokenLimit = rateLimit(
@@ -2935,6 +2987,10 @@ app.get('*', (req, res) => {
 app.use((err, req, res, next) => {
     if (err?.type === 'entity.too.large') return res.status(413).json({ error: 'Request too large' });
     if (err?.type === 'entity.parse.failed') return res.status(400).json({ error: 'Invalid JSON' });
+    if (err?.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ error: 'Each screenshot must be no more than 2 MB.' });
+    if (err?.code === 'LIMIT_FILE_COUNT') return res.status(400).json({ error: 'You can attach up to 5 files.' });
+    if (err?.code === 'LIMIT_UNEXPECTED_FILE') return res.status(400).json({ error: 'Only JPEG, PNG, or WebP screenshots are allowed.' });
+    if (err?.code === 'LIMIT_FIELD_VALUE') return res.status(413).json({ error: 'Feedback details must be 20,000 characters or fewer.' });
     console.error('[server] Unhandled route error:', err);
     if (res.headersSent) return next(err);
     res.status(500).json({ error: 'Something went wrong' });

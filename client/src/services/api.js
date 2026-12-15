@@ -434,6 +434,16 @@ export const fetchStudentAwards = (studentId) =>
     fetchFromBackend(`/students/${studentId}/award-scheme/awards`).then(data => normaliseList(data, normaliseIssuedAward));
 export const fetchStudentEnrolments = (studentId, schoolYear) =>
     fetchFromBackend(`/students/${encodeURIComponent(studentId)}/enrolments?context=${encodeURIComponent(schoolYear)}`);
+export const fetchTransitStops = (query) => fetchFromBackend(`/transit/stops?query=${encodeURIComponent(query)}`);
+export const planTransitTrip = (origin, destination, when, arriveBy = false, modes = []) => {
+    const params = new URLSearchParams();
+    params.set('origin', origin);
+    params.set('destination', destination);
+    if (when) params.set('when', when);
+    if (arriveBy) params.set('arriveBy', '1');
+    if (modes.length) params.set('modes', modes.join(','));
+    return fetchFromBackend(`/transit/plan?${params.toString()}`);
+};
 export const fetchStudentAttendanceScanIn = async (studentId, date) => {
     try {
         return await fetchFromBackend(`/students/${studentId}/attendance/scan-ins/${encodeURIComponent(date)}`);
@@ -442,10 +452,97 @@ export const fetchStudentAttendanceScanIn = async (studentId, date) => {
         throw error;
     }
 };
+const listItems = (data) => (Array.isArray(data?.member) ? data.member : Array.isArray(data) ? data : []);
+
+const fetchAllPortalPages = async (endpoint, params = {}) => {
+    const pageSize = 300;
+    const items = [];
+    const seen = new Set();
+    for (let page = 1; page <= 20; page++) {
+        const query = new URLSearchParams({ ...params, _itemsPerPage: String(pageSize), _page: String(page) });
+        const batch = listItems(await fetchFromBackend(`${endpoint}?${query.toString()}`));
+        const fresh = batch.filter(item => item?.id == null || !seen.has(String(item.id)));
+        fresh.forEach(item => item?.id != null && seen.add(String(item.id)));
+        items.push(...fresh);
+        if (batch.length < pageSize || !fresh.length) break;
+    }
+    return items;
+};
+
+const dayKeyOfValue = (value) => {
+    const text = String(value || '');
+    return /^\d{4}-\d{2}-\d{2}/.test(text) ? text.slice(0, 10) : '';
+};
+
+const clockOfValue = (value) => {
+    const text = String(value || '').trim();
+    if (!text) return '';
+    const bare = text.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+    if (bare) return formatArrivalTime(`${bare[1]}:${bare[2]}`);
+    const date = new Date(text);
+    return Number.isNaN(date.getTime()) ? '' : format(date, 'h:mm a').toLowerCase();
+};
+
+const idFromRef = (ref) => {
+    const text = typeof ref === 'string' ? ref : ref?.['@id'] || '';
+    const match = text.match(/(\d+)\/?$/);
+    return match ? match[1] : '';
+};
+
+export const fetchAbsenceReasons = () =>
+    fetchFromBackend('/attendance/absence-reasons?_itemsPerPage=200').then(data => listItems(data).map(reason => ({
+        id: String(reason.id),
+        code: reason.code || '',
+        description: reason.description || reason.code || 'Absence',
+        unexplained: !!(reason.isUnexplained ?? reason.unexplained),
+        counted: (reason.isCounted ?? reason.counted) !== false
+    })));
+
+export const fetchStudentAbsences = (studentId, { from, to } = {}) =>
+    fetchAllPortalPages(`/students/${studentId}/attendance/absences`, {
+        ...(from ? { 'date[after]': from } : {}),
+        ...(to ? { 'date[before]': to } : {})
+    }).then(items => items.map(item => ({
+        id: item.id ?? `${item.date}-${item.timeStart || ''}`,
+        dateKey: dayKeyOfValue(item.date),
+        type: item.typeExtended || item.type || 'Absence',
+        timeStart: clockOfValue(item.timeStart),
+        timeEnd: clockOfValue(item.timeEnd),
+        partial: !!(item.timeStart || item.timeEnd),
+        reasonId: String(item.reason?.id ?? idFromRef(item.reason) ?? ''),
+        reason: item.reason && typeof item.reason === 'object' ? {
+            code: item.reason.code || '',
+            description: item.reason.description || item.reason.code || '',
+            unexplained: !!(item.reason.isUnexplained ?? item.reason.unexplained)
+        } : null
+    })).filter(item => item.dateKey));
+
+export const fetchStudentScanIns = (studentId, { from, to } = {}) =>
+    fetchAllPortalPages(`/students/${studentId}/attendance/scan-ins`, {
+        ...(from ? { 'date[after]': from } : {}),
+        ...(to ? { 'date[before]': to } : {})
+    }).then(items => items.map(item => ({
+        id: item.id ?? item.dateId ?? item.date,
+        dateKey: dayKeyOfValue(item.date) || dayKeyOfValue(item.timestamp),
+        time: clockOfValue(item.timestamp),
+        kiosk: item.kiosk?.name || item.kioskName || ''
+    })).filter(item => item.dateKey));
+
 export const fetchStudentBadges = (studentId) =>
     fetchFromBackend(`/students/${studentId}/award-scheme/badges`).then(data => normaliseList(data, normaliseIssuedAward));
-export const fetchStudentDecorations = (studentId) =>
-    fetchFromBackend(`/students/${studentId}/award-scheme/decorations`).then(data => normaliseList(data, normaliseIssuedAward));
+export const fetchStudentDecorations = async (studentId, yearGroup) => {
+    const currentYear = new Date().getFullYear();
+    const currentYearGroup = Number(yearGroup);
+    const firstYear = Number.isInteger(currentYearGroup) && currentYearGroup >= 7 && currentYearGroup <= 12
+        ? currentYear - (currentYearGroup - 7)
+        : currentYear;
+    const years = Array.from({ length: currentYear - firstYear + 1 }, (_, index) => firstYear + index);
+    const records = await Promise.all(years.map(year =>
+        fetchFromBackend(`/students/${studentId}/award-scheme/decorations?context=${year}&_itemsPerPage=300`)
+            .then(data => normaliseList(data, normaliseIssuedAward))
+    ));
+    return records.flat();
+};
 export const fetchStudentPrizes = (studentId) =>
     fetchFromBackend(`/students/${studentId}/award-scheme/prizes`).then(data => normaliseList(data, normaliseIssuedPrize));
 export const fetchStudentRollover = (studentId) =>

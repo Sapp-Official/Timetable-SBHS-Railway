@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import React, { useState, useEffect, useLayoutEffect, useRef, useMemo } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { ArrowRight, PictureInPicture2 } from 'lucide-react';
 import { format, addDays, parseISO } from 'date-fns';
@@ -7,6 +7,8 @@ import { applyPeriodVariations, describeClass, isBreakBell, isBreakStylePeriod, 
 import { openPipWindow, renderPipTimer } from '../utils/pipTimer';
 import { useCanvasLinks } from '../context/CanvasLinksContext';
 import { fetchDayTimetable, fetchStudentAttendanceScanIn, fetchStudentEnrolments, peekDayTimetable } from '../services/api';
+import { termsPage, closureLabel } from '../services/pageData';
+import { useCachedLoad } from '../utils/pageCache';
 import { hasNoteFlowHighlightAnimationPlayed, markNoteFlowHighlightAnimationPlayed } from './study/noteflow';
 
 const getMinutes = (timeStr) => {
@@ -195,7 +197,7 @@ const ViewModeToggle = ({ viewMode, onViewModeChange }) => {
     }, [viewMode]);
 
     return (
-        <div className="paper-toggle-track relative flex items-center p-0.5 rounded-lg bg-zinc-900/[0.05] dark:bg-white/[0.06] mt-4 md:mt-0 md:shrink-0 w-fit md:w-auto">
+        <div className="paper-toggle-track relative flex items-center p-0.5 rounded-lg bg-zinc-900/[0.05] dark:bg-white/[0.06] mt-2.5 md:mt-0 md:shrink-0 w-fit md:w-auto">
             {pill && (
                 <span
                     aria-hidden="true"
@@ -509,6 +511,8 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
     const day = railTimetable || timetableData;
     const slots = buildSlots(day);
     const todayKey = sydneyDateKey(now);
+    const termsInfo = termsPage(Number(todayKey.slice(0, 4)));
+    const { data: terms } = useCachedLoad(termsInfo.key, termsInfo.load);
     useEffect(() => {
         if (!user?.studentId) {
             setBirthDate(null);
@@ -700,6 +704,10 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
         ? 'bg-emerald-500'
         : scanUrgent ? 'bg-red-500' : 'bg-amber-500';
     const isBirthday = isBirthdayOn(birthDate, todayKey);
+    const isLastDayOfTerm = useMemo(() => {
+        const nextDate = new Date(`${addDaysToKey(todayKey, 1)}T00:00:00Z`);
+        return closureLabel(nextDate, terms) === 'School holidays';
+    }, [todayKey, terms]);
 
     const headerWidth = showRail ? 'max-w-5xl' : 'max-w-3xl';
     const contentWidth = isCycle ? 'max-w-6xl' : headerWidth;
@@ -713,10 +721,12 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
                         <h1 className="look-greeting text-[28px] md:text-[34px] font-semibold tracking-tight leading-tight text-zinc-900 dark:text-white">
                             {isBirthday
                                 ? <>Happy birthday <span className={`look-swipe text-accent${animateGreeting ? ' look-swipe--animate' : ''}`}>{user?.givenName || 'there'}</span>!</>
-                                : <>{getGreeting(now.getHours())}, <span className={`look-swipe text-accent${animateGreeting ? ' look-swipe--animate' : ''}`}>{user?.givenName || 'there'}</span></>}
+                                : isLastDayOfTerm
+                                    ? <>Have a great break, <span className={`look-swipe text-accent${animateGreeting ? ' look-swipe--animate' : ''}`}>{user?.givenName || 'there'}</span>!</>
+                                    : <>{getGreeting(now.getHours())}, <span className={`look-swipe text-accent${animateGreeting ? ' look-swipe--animate' : ''}`}>{user?.givenName || 'there'}</span></>}
                         </h1>
                         {showScanPill && (
-                            <p className={`mt-1.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${scanPillTone}`}>
+                            <p className={`mt-2.5 inline-flex max-w-full items-center gap-1.5 rounded-full px-2 py-1.5 text-xs font-semibold leading-tight md:px-2.5 md:py-1 ${scanPillTone}`}>
                                 <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${scanDotTone}`} />
                                 <span>{afterSchool
                                     ? `${format(addDays(now, 1), 'EEE d MMM')} · ${shownScanIn.state === 'scanned' ? `Scanned on at ${shownScanIn.time || 'time unavailable'}` : 'Not scanned yet'}`

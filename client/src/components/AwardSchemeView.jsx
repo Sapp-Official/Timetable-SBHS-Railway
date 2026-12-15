@@ -3,11 +3,13 @@ import { Check, Search, Trophy, Award, Medal, Sparkles, Shield, ChevronDown, X, 
 import { useCachedLoad } from '../utils/pageCache';
 import { summariseAwards, RECORD_KINDS } from '../utils/awardScheme';
 import { awardsPage } from '../services/pageData';
+import { IS_STAGING_HOST } from './modern/ModernShell';
 
 const VIEWS = [
-    { id: 'overview', label: 'My progress' },
+    { id: 'overview', label: 'Progress' },
+    ...(IS_STAGING_HOST ? [{ id: 'presentation', label: 'Awards' }] : []),
     { id: 'earn', label: 'Plan' },
-    { id: 'house', label: 'House standings' }
+    { id: 'house', label: 'House' }
 ];
 
 const RECORD_PREVIEW = 8;
@@ -194,7 +196,7 @@ const StatusMark = ({ state }) => (
 );
 
 const AreasCard = ({ summary, className = '' }) => {
-    const { areas } = summary;
+    const areas = summary.areas.filter(area => area.name !== 'Presentation Night & Co-Curricular Awards');
     if (areas.length === 0) return null;
 
     return (
@@ -204,9 +206,9 @@ const AreasCard = ({ summary, className = '' }) => {
                     {areas.map(area => {
                         const next = area.next;
                         const base = area.basePoints || 0;
-                        const required = area.levelGap || 30;
+                        const required = area.levelGap || 0;
                         const toward = next ? Math.max(0, next.points - base) : area.points;
-                        const reached = next?.state === 'reached';
+                        const reached = area.complete || next?.state === 'reached';
                         const progress = required > 0 ? Math.min(1, toward / required) : 1;
                         const tone = reached ? 'text-emerald-600 dark:text-emerald-400' : 'text-zinc-600 dark:text-zinc-300';
                         const fill = reached ? 'bg-emerald-500' : 'bg-accent';
@@ -472,6 +474,31 @@ const RecordCard = ({ summary, className = '' }) => {
     );
 };
 
+const PresentationNightView = ({ decorations = [] }) => {
+    const entries = [...decorations].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+
+    return (
+        <Card>
+            <CardTitle aside={plural(entries.length, 'award')}>Awards</CardTitle>
+            {entries.length === 0 ? (
+                <Empty>No Presentation Night awards recorded.</Empty>
+            ) : (
+                <ul className="divide-y divide-m-line">
+                    {entries.map(item => (
+                        <li key={item.id} className="py-3 flex items-start gap-3">
+                            <span className="w-20 shrink-0 pt-0.5 font-mono text-[12px] tabular-nums text-zinc-400">{formatDate(item.date, true)}</span>
+                            <Medal size={16} strokeWidth={1.8} className="mt-0.5 shrink-0 text-zinc-400" aria-hidden />
+                            <div className="min-w-0 flex-1">
+                                <div className="text-[13.5px] text-zinc-900 dark:text-white">{item.award.name}</div>
+                            </div>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </Card>
+    );
+};
+
 const HouseView = ({ summary, isDark }) => {
     const { houseStandings } = summary;
     const leader = houseStandings[0]?.points || 0;
@@ -531,7 +558,11 @@ const PlanView = ({ summary }) => {
 
         const areaBreakdown = summary.areas.map(area => {
             const plannedPoints = plannedAwards
-                .filter(a => a.category?.name === area.name)
+                .filter(a => {
+                    if (area.id === 'all') return true;
+                    if (a.category?.group != null) return String(a.category.group) === area.id;
+                    return a.category?.name === area.name;
+                })
                 .reduce((sum, a) => sum + a.points, 0);
             const areaNominations = summary.nominationLadder.filter(n => String(n.fromGroup ?? 'all') === area.id);
             const projectedPoints = area.points + plannedPoints;
@@ -717,7 +748,7 @@ const PlanView = ({ summary }) => {
                                 label="Current Tier"
                                 value={summary.currentPrize ? summary.currentPrize.name : 'None yet'}
                                 valueClass="text-lg"
-                                sub={summary.nextPrize ? `Next: ${summary.nextPrize.name} at ${summary.nextPrize.nominationsRequired} noms` : undefined}
+                                sub={summary.nextPrize ? `Next: ${summary.nextPrize.name} at ${summary.nextPrize.nominationsRequired} nominations` : undefined}
                             />
                         </div>
                     </Card>
@@ -738,7 +769,7 @@ const PlanView = ({ summary }) => {
 const AwardSchemeView = ({ user, theme = 'light' }) => {
     const [view, setView] = useState('overview');
 
-    const page = user?.studentId ? awardsPage(user.studentId) : null;
+    const page = user?.studentId ? awardsPage(user.studentId, user.yearGroup) : null;
     const { data, loading, error } = useCachedLoad(page?.key ?? null, page?.load);
 
     const summary = useMemo(() => (data ? summariseAwards(data) : null), [data]);
@@ -787,7 +818,9 @@ const AwardSchemeView = ({ user, theme = 'light' }) => {
                 </p>
             )}
 
-            {view === 'overview' ? (
+            {view === 'presentation' ? (
+                <PresentationNightView decorations={data.decorations} />
+            ) : view === 'overview' ? (
                 <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[2fr_1fr] lg:items-start lg:gap-4">
                     <div className="contents lg:block lg:space-y-4">
                         <PrizeBanner summary={summary} className="order-1 lg:order-none" />

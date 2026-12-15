@@ -230,5 +230,60 @@ html[data-ui="modern"] .min-h-screen { min-height: calc(100vh / var(--ui-scale))
   .ambient__blob--c { width: 65%; top: -4%; left: 24%; }
   .ambient--festive .ambient__blob--a { width: 66%; top: 4%; }
   .ambient--festive .ambient__blob--b { width: 66%; top: 4%; }
-  .ambient--festive .ambient__blob--c { width: 54%; top: 9%; }
+    .ambient--festive .ambient__blob--c { width: 54%; top: 9%; }
 }
+
+/* Custom background: one fixed photo behind the shell. The photo is softened and veiled, and the main panel becomes a
+   frosted sheet, so the picture reads as mood while text keeps its contrast. Set by AppBackground.jsx. */
+.app-bg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.app-bg__image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  transform: scale(1.04);
+  filter: brightness(.9);
+}
+html[data-app-bg="dim"] .app-bg__image { filter: blur(10px) brightness(.82); }
+html.dark[data-app-bg="dim"] .app-bg__image { filter: blur(10px) brightness(.55); }
+html[data-app-bg="plain"] .app-bg__image { transform: none; filter: brightness(.95); }
+html.dark[data-app-bg="plain"] .app-bg__image { transform: none; filter: brightness(.7); }
+
+/* Stronger at the top, where the nav and the page title sit, and lighter further down where the photo can show. */
+.app-bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    rgb(var(--m-page) / var(--app-bg-top, .62)) 0,
+    rgb(var(--m-page) / var(--app-bg-bottom, .3)) 60%,
+    rgb(var(--m-page) / var(--app-bg-bottom, .3)) 100%
+  );
+}
+html[data-app-bg="dim"] { --app-bg-top: .62; --app-bg-bottom: .3; }
+html.dark[data-app-bg="dim"] { --app-bg-top: .66; --app-bg-bottom: .48; }
+html[data-app-bg="plain"] { --app-bg-top: .45; --app-bg-bottom: .16; }
+html.dark[data-app-bg="plain"] { --app-bg-top: .5; --app-bg-bottom: .28; }
+
+html[data-app-bg] .app-shell-main {
+  background-color: rgb(var(--m-panel) / .62);
+  outline: 100vmax solid rgb(255 255 255 / 82%);
+}
+html.dark[data-app-bg] .app-shell-main { outline-color: rgb(24 24 27 / 82%); }
+html[data-app-bg="plain"] .app-shell-main { background-color: rgb(var(--m-panel) / .78); }
+
+/* Sidebar keeps blur(18px) without a second background so it doesn't double-stack over .app-shell-main's outline. */
+html[data-app-bg] .app-shell-sidebar {
+  z-index: 1;
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
+

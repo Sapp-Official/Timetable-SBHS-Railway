@@ -5,16 +5,19 @@ import ErrorBoundary from './components/ErrorBoundary';
 import { ModernSidebar, ModernTopbar, ModernDock, CommandPalette, buildCommands, useModernShellEffects } from './components/modern/ModernShell';
 import { motion, AnimatePresence, MotionConfig, useReducedMotion } from 'framer-motion';
 import AmbientLight, { festiveThemeAt } from './components/modern/AmbientLight';
+import AppBackground, { readBackground, saveBackground, isValidBackgroundUrl } from './components/modern/AppBackground';
 import CanvasLinkSuggestions from './components/CanvasLinkSuggestions';
 import { getCustomSubjectColours, setCustomSubjectColoursMap } from './utils/timetable';
 import { applyCustomAccent, clearCustomAccent } from './utils/accentColor';
 
 const pageLoaders = {
     timetable: () => import('./components/Timetable'),
+    transit: () => import('./components/TransitView'),
     calendar: () => import('./components/CalendarView'),
     notices: () => import('./components/DailyNotices'),
     awards: () => import('./components/AwardSchemeView'),
     clipboard: () => import('./components/ClipboardView'),
+    attendance: () => import('./components/AttendanceView'),
     feedback: () => import('./components/FeedbackView'),
     canvasLinks: () => import('./components/CanvasLinksView'),
     buildNotes: () => import('./components/BuildNotesView'),
@@ -41,12 +44,14 @@ const lazyPage = (loader) => {
 };
 
 const Timetable = lazyPage(pageLoaders.timetable);
+const TransitView = lazyPage(pageLoaders.transit);
 const CalendarView = lazyPage(pageLoaders.calendar);
 const DailyNotices = lazyPage(pageLoaders.notices);
 const AdminPanel = lazyPage(pageLoaders.admin);
 const LandingPage = lazyPage(() => import('./components/LandingPage'));
 const AwardSchemeView = lazyPage(pageLoaders.awards);
 const ClipboardView = lazyPage(pageLoaders.clipboard);
+const AttendanceView = lazyPage(pageLoaders.attendance);
 const FeedbackView = lazyPage(pageLoaders.feedback);
 const CanvasLinksView = lazyPage(pageLoaders.canvasLinks);
 const SubjectColoursView = lazyPage(pageLoaders.subjectColours);
@@ -60,7 +65,7 @@ const STAGING_ACCESS_RESTRICTED_MESSAGE = 'Access restricted to authorized stagi
 const SUBPAGE_VIEWS = ['feedback', 'canvas-links', 'subject-colours', 'build-notes', 'privacy'];
 
 const warmPages = (isAdmin) => Object.entries(pageLoaders).forEach(([name, load]) => {
-    if (name !== 'admin' || isAdmin) load().catch(() => {});
+    if ((name !== 'admin' && name !== 'transit') || isAdmin) load().catch(() => {});
 });
 
 const authErrorMessage = (err) => {
@@ -210,6 +215,7 @@ function App() {
     const [colorTheme, setColorTheme] = useState(() => localStorage.getItem('color_theme') || 'navy');
     const [customAccent, setCustomAccent] = useState(() => localStorage.getItem('custom_accent_color') || '#3b82f6');
     const [ambientLight, setAmbientLight] = useState(() => localStorage.getItem('ambient_light') !== 'off');
+    const [background, setBackground] = useState(readBackground);
     const [showClipboardEvents, setShowClipboardEvents] = useState(() => localStorage.getItem('show_clipboard_events') !== 'false');
     const [canvasLinksEnabled, setCanvasLinksEnabled] = useState(() => localStorage.getItem('canvas_links_enabled') !== 'false');
     const [buildNotes, setBuildNotes] = useState(() => {
@@ -503,15 +509,25 @@ function App() {
                 if (active && updates.length) queueFeedbackStatusNotices(updates);
             } catch {}
         };
-        const initialTimer = setTimeout(pollFeedbackStatus, 15000);
-        const interval = setInterval(pollFeedbackStatus, 60000);
-        const onFocus = () => { if (!document.hidden) pollFeedbackStatus(); };
-        window.addEventListener('focus', onFocus);
+        const schedulePoll = (delay) => setTimeout(() => {
+            if (!active) return;
+            if (document.hidden) return;
+            pollFeedbackStatus().finally(() => {
+                if (active) timer = schedulePoll(5 * 60 * 1000);
+            });
+        }, delay);
+        let timer = schedulePoll(30000);
+        const onVisibilityChange = () => {
+            if (!document.hidden) {
+                clearTimeout(timer);
+                timer = schedulePoll(0);
+            }
+        };
+        document.addEventListener('visibilitychange', onVisibilityChange);
         return () => {
             active = false;
-            clearTimeout(initialTimer);
-            clearInterval(interval);
-            window.removeEventListener('focus', onFocus);
+            clearTimeout(timer);
+            document.removeEventListener('visibilitychange', onVisibilityChange);
         };
     }, [user?.studentId, queueFeedbackStatusNotices]);
 
@@ -692,11 +708,12 @@ function App() {
                 showClipboardEvents,
                 canvasLinksEnabled,
                 uiLook,
+                backgroundImage: background.image,
+                backgroundDim: background.dim,
                 dashboardLayoutMobile: JSON.parse(localStorage.getItem('dashboard_layout_mobile') || 'null'),
                 dashboardLayoutDesktop: JSON.parse(localStorage.getItem('dashboard_layout_desktop') || 'null'),
                 clockWidgetFormat: localStorage.getItem('clock_widget_format') || null,
                 scratchpadContent: localStorage.getItem('scratchpad_content') || '',
-                transitWidgetStop: localStorage.getItem('transit_widget_stop') || null,
                 customSubjectColours: getCustomSubjectColours()
             };
 
@@ -731,10 +748,10 @@ function App() {
 
         pollStatus();
 
-        const interval = setInterval(pollStatus, 5 * 60 * 1000);
+        const interval = setInterval(pollStatus, 10 * 60 * 1000);
 
         const handleVisibilityChange = () => {
-            if (!document.hidden && Date.now() - lastFetched > 2 * 60 * 1000) {
+            if (!document.hidden && Date.now() - lastFetched > 5 * 60 * 1000) {
                 pollStatus();
             }
         };
@@ -768,6 +785,11 @@ function App() {
         localStorage.setItem('ambient_light', ambientLight ? 'on' : 'off');
         savePreferences();
     }, [ambientLight]);
+
+    useEffect(() => {
+        saveBackground(background);
+        savePreferences();
+    }, [background]);
 
     useEffect(() => {
         localStorage.setItem('show_clipboard_events', showClipboardEvents ? 'true' : 'false');
@@ -969,6 +991,14 @@ function App() {
                             setAmbientLight(prefs.ambientLight);
                             localStorage.setItem('ambient_light', prefs.ambientLight ? 'on' : 'off');
                         }
+                        if (prefs.backgroundImage !== undefined || prefs.backgroundDim !== undefined) {
+                            setBackground(prev => ({
+                                image: prefs.backgroundImage !== undefined
+                                    ? (isValidBackgroundUrl(prefs.backgroundImage) ? prefs.backgroundImage.trim() : '')
+                                    : prev.image,
+                                dim: prefs.backgroundDim !== undefined ? prefs.backgroundDim !== false : prev.dim
+                            }));
+                        }
                         if (prefs.showClipboardEvents !== undefined) {
                             setShowClipboardEvents(prefs.showClipboardEvents);
                             localStorage.setItem('show_clipboard_events', prefs.showClipboardEvents ? 'true' : 'false');
@@ -996,9 +1026,6 @@ function App() {
                         }
                         if (prefs.scratchpadContent !== undefined) {
                             localStorage.setItem('scratchpad_content', prefs.scratchpadContent);
-                        }
-                        if (prefs.transitWidgetStop) {
-                            localStorage.setItem('transit_widget_stop', prefs.transitWidgetStop);
                         }
                         syncPreferencesToServer.current = true;
                     }).catch(e => {
@@ -1101,13 +1128,13 @@ function App() {
         const dateKey = format(viewDate, 'yyyy-MM-dd');
         viewedDayKey.current = dateKey;
 
-        const cachedData = peekDayTimetable(viewDate);
+        const cachedData = peekDayTimetable(dateKey);
         if (cachedData) {
             setTimetable(cachedData);
             setTimetableKey(dateKey);
         }
 
-        fetchDayTimetable(viewDate)
+        fetchDayTimetable(dateKey)
             .then(data => {
                 if (viewedDayKey.current !== dateKey) return;
                 setTimetable(data);
@@ -1370,10 +1397,11 @@ function App() {
         <CanvasLinksProvider completeTimetable={completeTimetable} timetableData={timetable} linksEnabled={canvasLinksEnabled}>
         <NotificationsContext.Provider value={notificationsValue}>
             <div className="relative isolate flex h-[100dvh] overflow-hidden bg-m-page m-ambient text-zinc-900 dark:text-zinc-100">
+            <AppBackground image={background.image} dim={background.dim} />
             {ambientLight && <AmbientLight variant="page" festive={festiveAmbient} />}
             <ModernSidebar currentView={currentView} setView={setCurrentView} user={user} hiddenPages={hiddenPages} />
 
-            <main className="relative isolate flex-1 min-w-0 flex flex-col overflow-hidden bg-m-panel md:my-2 md:mr-2 md:rounded-2xl md:border border-m-line md:shadow-[0_1px_3px_rgb(0_0_0/0.04)]">
+            <main className="app-shell-main relative isolate flex-1 min-w-0 flex flex-col overflow-hidden bg-m-panel md:my-2 md:mr-2 md:rounded-2xl md:border border-m-line md:shadow-[0_1px_3px_rgb(0_0_0/0.04)]">
                 <ModernTopbar
                     currentView={currentView}
                     setView={setCurrentView}
@@ -1488,7 +1516,7 @@ function App() {
                                                 <button
                                                     onClick={() => setShowDatePicker(!showDatePicker)}
                                                     aria-label="Choose date"
-                                                    className="flex items-center justify-center gap-1 sm:gap-2 px-2 h-8 sm:h-10 rounded-lg hover:bg-zinc-900/[0.05] dark:hover:bg-white/[0.06] transition-colors w-[176px] sm:w-[226px]"
+                                                    className="flex items-center justify-center gap-1 sm:gap-2 px-2 h-8 sm:h-10 rounded-lg hover:bg-zinc-900/[0.05] dark:hover:bg-white/[0.06] transition-colors w-[176px] sm:w-[250px]"
                                                 >
                                                     <span className="text-[15px] sm:text-[17px] font-semibold tracking-tight text-zinc-900 dark:text-white hidden sm:inline leading-none">{format(viewDate, 'EEEE')}</span>
                                                     <span className="text-[15px] sm:text-[17px] font-semibold tracking-tight text-zinc-900 dark:text-white sm:hidden leading-none">{format(viewDate, 'EEE')}</span>
@@ -1602,6 +1630,8 @@ function App() {
 
                             {currentView === 'calendar' && <CalendarView user={user} />}
 
+                            {currentView === 'transit' && user?.role === 'Admin' && <TransitView />}
+
                             {currentView === 'notices' && (
                                 <DailyNotices notices={notices} user={user} />
                             )}
@@ -1609,6 +1639,8 @@ function App() {
                             {currentView === 'awards' && <AwardSchemeView user={user} theme={theme} />}
 
                             {currentView === 'clipboard' && <ClipboardView user={user} />}
+
+                            {currentView === 'attendance' && <AttendanceView user={user} />}
 
 
                             {currentView === 'feedback' && (
@@ -1651,6 +1683,8 @@ function App() {
                                     ambientLight={ambientLight}
                                     setAmbientLight={setAmbientLight}
                                     festiveAmbient={festiveAmbient}
+                                    background={background}
+                                    setBackground={setBackground}
                                     onSignOut={logout}
                                     setView={setCurrentView}
                                 />

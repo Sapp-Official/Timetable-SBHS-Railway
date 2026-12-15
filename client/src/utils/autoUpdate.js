@@ -1,6 +1,6 @@
 import { registerSW } from 'virtual:pwa-register';
 
-const CHECK_INTERVAL_MS = 10 * 60 * 1000;
+const CHECK_INTERVAL_MS = 30 * 60 * 1000;
 const RELOADED_FOR_KEY = 'auto_update_reloaded_for';
 const CHUNK_RELOAD_AT_KEY = 'auto_update_chunk_reload_at';
 
@@ -68,10 +68,23 @@ export const startAutoUpdate = () => {
         window.location.reload();
     });
 
-    document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') checkForUpdate();
-    });
     window.addEventListener('online', checkForUpdate);
-    setInterval(checkForUpdate, CHECK_INTERVAL_MS);
+    let updateTimer;
+    const scheduleUpdateCheck = () => {
+        clearTimeout(updateTimer);
+        updateTimer = setTimeout(async () => {
+            if (document.visibilityState === 'visible') await checkForUpdate();
+            scheduleUpdateCheck();
+        }, CHECK_INTERVAL_MS);
+    };
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+            checkForUpdate();
+            scheduleUpdateCheck();
+        } else {
+            clearTimeout(updateTimer);
+        }
+    });
+    scheduleUpdateCheck();
     checkForUpdate();
 };
