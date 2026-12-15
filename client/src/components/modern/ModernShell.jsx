@@ -51,6 +51,11 @@ const QUICK_LINKS = [
 const buildNavGroups = (isAdmin, hiddenPages = []) => {
     return [
         {
+            label: 'Links',
+            compactLinks: true,
+            items: QUICK_LINKS
+        },
+        {
             label: 'Workspace',
             items: [
                 { id: 'home', icon: Home },
@@ -65,11 +70,6 @@ const buildNavGroups = (isAdmin, hiddenPages = []) => {
                 { id: 'awards', icon: Award },
                 { id: 'clipboard', icon: Clipboard }
             ].filter(item => !hiddenPages.includes(item.id))
-        },
-        {
-            label: 'Links',
-            compactLinks: true,
-            items: QUICK_LINKS
         },
         {
             label: 'Account',
@@ -136,9 +136,9 @@ export const ModernSidebar = ({ currentView, setView, user, hiddenPages = [] }) 
                                                 rel="noopener noreferrer"
                                                 title={label}
                                                 aria-label={label}
-                                                className={`group relative ${group.compactLinks ? 'w-full justify-center px-2 py-2' : 'w-full gap-2.5 px-2.5 py-[7px]'} flex items-center rounded-lg text-[13.5px] transition-colors text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-900/[0.04] dark:hover:bg-white/[0.04]`}
+                                                className={`group relative ${group.compactLinks ? 'w-full justify-center border border-zinc-900/[0.07] dark:border-white/[0.08] bg-zinc-900/[0.025] dark:bg-white/[0.025] px-2 py-2.5 hover:bg-zinc-900/[0.06] dark:hover:bg-white/[0.07]' : 'w-full gap-2.5 px-2.5 py-[7px]'} flex items-center rounded-lg text-[13.5px] transition-colors text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-900/[0.04] dark:hover:bg-white/[0.04]`}
                                             >
-                                                <Icon size={16} strokeWidth={1.8} className="shrink-0" />
+                                                <Icon size={group.compactLinks && id === 'link-portal' ? 19 : 16} strokeWidth={1.8} className="shrink-0" />
                                                 {!group.compactLinks && <><span className="flex-1 text-left font-medium">{label}</span><ArrowUpRight size={13} className="opacity-0 -translate-x-0.5 group-hover:opacity-60 group-hover:translate-x-0 transition" /></>}
                                             </a>
                                         </li>
