@@ -475,31 +475,13 @@ const RecordCard = ({ summary, className = '' }) => {
 };
 
 const PresentationNightView = ({ decorations = [] }) => {
-    const [selectedYear, setSelectedYear] = useState(null);
-    const yearGroups = useMemo(() => {
-        const groups = new Map();
-        decorations.forEach(item => {
-            const year = item.date ? new Date(item.date).getFullYear() : null;
-            if (year == null || Number.isNaN(year)) return;
-            if (!groups.has(year)) groups.set(year, []);
-            groups.get(year).push(item);
-        });
-        return [...groups.entries()]
-            .map(([year, entries]) => ({ year, entries: entries.sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))) }))
-            .sort((a, b) => b.year - a.year);
-    }, [decorations]);
-    const activeYear = selectedYear ?? yearGroups[0]?.year ?? null;
-    const entries = yearGroups.find(group => group.year === activeYear)?.entries ?? [];
-    const yearFilters = yearGroups.map(group => ({ id: String(group.year), label: String(group.year), count: group.entries.length }));
+    const entries = [...decorations].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
 
     return (
         <Card>
-            <CardTitle aside={plural(entries.length, 'award')}>Presentation night</CardTitle>
-            {yearFilters.length > 0 && (
-                <YearTabs yearFilters={yearFilters} activeYear={activeYear} onSelectYear={setSelectedYear} />
-            )}
+            <CardTitle aside={plural(entries.length, 'award')}>Awards</CardTitle>
             {entries.length === 0 ? (
-                <Empty>No Presentation Night awards recorded for this year.</Empty>
+                <Empty>No Presentation Night awards recorded.</Empty>
             ) : (
                 <ul className="divide-y divide-m-line">
                     {entries.map(item => (
