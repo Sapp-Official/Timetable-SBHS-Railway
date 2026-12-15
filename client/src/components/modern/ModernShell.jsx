@@ -56,23 +56,24 @@ const buildNavGroups = (isAdmin, hiddenPages = []) => {
                 { id: 'home', icon: Home },
                 { id: 'calendar', icon: CalendarDays },
                 { id: 'notices', icon: Newspaper },
-                { id: 'transit', icon: Bus }
+                { id: 'attendance', icon: UserCheck }
             ].filter(item => !hiddenPages.includes(item.id))
         },
         {
             label: 'School',
             items: [
                 { id: 'awards', icon: Award },
-                { id: 'clipboard', icon: Clipboard },
-                { id: 'attendance', icon: UserCheck },
-                ...QUICK_LINKS
+                { id: 'clipboard', icon: Clipboard }
             ].filter(item => !hiddenPages.includes(item.id))
+        },
+        {
+            label: 'Links',
+            items: QUICK_LINKS
         },
         {
             label: 'Account',
             items: [
                 { id: 'profile', icon: Settings },
-                { id: 'feedback', icon: MessageSquare },
                 ...(isAdmin ? [{ id: 'admin', icon: ShieldCheck }] : [])
             ].filter(item => item.id === 'admin' || !hiddenPages.includes(item.id))
         }

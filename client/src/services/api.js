@@ -524,7 +524,7 @@ export const fetchStudentScanIns = (studentId, { from, to } = {}) =>
 export const fetchStudentBadges = (studentId) =>
     fetchFromBackend(`/students/${studentId}/award-scheme/badges`).then(data => normaliseList(data, normaliseIssuedAward));
 export const fetchStudentDecorations = (studentId) =>
-    fetchFromBackend(`/students/${studentId}/award-scheme/decorations`).then(data => normaliseList(data, normaliseIssuedAward));
+    fetchFromBackend(`/students/${studentId}/award-scheme/decorations?context=all&_itemsPerPage=300`).then(data => normaliseList(data, normaliseIssuedAward));
 export const fetchStudentPrizes = (studentId) =>
     fetchFromBackend(`/students/${studentId}/award-scheme/prizes`).then(data => normaliseList(data, normaliseIssuedPrize));
 export const fetchStudentRollover = (studentId) =>
