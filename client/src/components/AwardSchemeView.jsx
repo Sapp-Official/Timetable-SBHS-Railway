@@ -3,11 +3,13 @@ import { Check, Search, Trophy, Award, Medal, Sparkles, Shield, ChevronDown, X, 
 import { useCachedLoad } from '../utils/pageCache';
 import { summariseAwards, RECORD_KINDS } from '../utils/awardScheme';
 import { awardsPage } from '../services/pageData';
+import { IS_STAGING_HOST } from './modern/ModernShell';
 
 const VIEWS = [
     { id: 'overview', label: 'My progress' },
+    ...(IS_STAGING_HOST ? [{ id: 'presentation', label: 'Presentation night' }] : []),
     { id: 'earn', label: 'Plan' },
-    { id: 'house', label: 'House standings' }
+    { id: 'house', label: 'House' }
 ];
 
 const RECORD_PREVIEW = 8;
@@ -472,6 +474,32 @@ const RecordCard = ({ summary, className = '' }) => {
     );
 };
 
+const PresentationNightView = ({ decorations = [] }) => {
+    const entries = [...decorations].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+
+    return (
+        <Card>
+            <CardTitle aside={plural(entries.length, 'award')}>Presentation night</CardTitle>
+            {entries.length === 0 ? (
+                <Empty>No Presentation Night awards recorded for this year.</Empty>
+            ) : (
+                <ul className="divide-y divide-m-line">
+                    {entries.map(item => (
+                        <li key={item.id} className="py-3 flex items-start gap-3">
+                            <span className="w-14 shrink-0 pt-0.5 font-mono text-[12px] tabular-nums text-zinc-400">{formatDate(item.date)}</span>
+                            <Medal size={16} strokeWidth={1.8} className="mt-0.5 shrink-0 text-zinc-400" aria-hidden />
+                            <div className="min-w-0 flex-1">
+                                <div className="text-[13.5px] text-zinc-900 dark:text-white">{item.award.name}</div>
+                                {item.award.category?.name && <div className="mt-0.5 text-[12px] text-zinc-500 dark:text-zinc-400">{item.award.category.name}</div>}
+                            </div>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </Card>
+    );
+};
+
 const HouseView = ({ summary, isDark }) => {
     const { houseStandings } = summary;
     const leader = houseStandings[0]?.points || 0;
@@ -717,7 +745,7 @@ const PlanView = ({ summary }) => {
                                 label="Current Tier"
                                 value={summary.currentPrize ? summary.currentPrize.name : 'None yet'}
                                 valueClass="text-lg"
-                                sub={summary.nextPrize ? `Next: ${summary.nextPrize.name} at ${summary.nextPrize.nominationsRequired} noms` : undefined}
+                                sub={summary.nextPrize ? `Next: ${summary.nextPrize.name} at ${summary.nextPrize.nominationsRequired} nominations` : undefined}
                             />
                         </div>
                     </Card>
@@ -787,7 +815,9 @@ const AwardSchemeView = ({ user, theme = 'light' }) => {
                 </p>
             )}
 
-            {view === 'overview' ? (
+            {view === 'presentation' ? (
+                <PresentationNightView decorations={data.decorations} />
+            ) : view === 'overview' ? (
                 <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[2fr_1fr] lg:items-start lg:gap-4">
                     <div className="contents lg:block lg:space-y-4">
                         <PrizeBanner summary={summary} className="order-1 lg:order-none" />

@@ -159,7 +159,6 @@ const AttendanceView = ({ user }) => {
                     <header className="nf-att__head">
                         <div>
                             <h2 className="nf-att__title">Attendance</h2>
-                            <p className="nf-meta">School absences, late arrivals &amp; scan-ins for {year}</p>
                         </div>
                         <button type="button" className="nf-cb-btn" onClick={refresh} disabled={refreshing} data-no-press>
                             <RefreshCw size={14} strokeWidth={1.75} className={refreshing ? 'nf-att__spin' : undefined} />
@@ -191,9 +190,6 @@ const AttendanceView = ({ user }) => {
                                     ))}
                                 </ul>
                             )}
-                            <p className="nf-att__note nf-meta">
-                                Based on days with a scan-in or a recorded absence. Absences with a non-counted reason don't lower the percentage.
-                            </p>
                         </>
                     )}
 
