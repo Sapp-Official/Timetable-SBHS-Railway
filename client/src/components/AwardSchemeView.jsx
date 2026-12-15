@@ -765,7 +765,7 @@ const PlanView = ({ summary }) => {
 const AwardSchemeView = ({ user, theme = 'light' }) => {
     const [view, setView] = useState('overview');
 
-    const page = user?.studentId ? awardsPage(user.studentId) : null;
+    const page = user?.studentId ? awardsPage(user.studentId, user.yearGroup) : null;
     const { data, loading, error } = useCachedLoad(page?.key ?? null, page?.load);
 
     const summary = useMemo(() => (data ? summariseAwards(data) : null), [data]);

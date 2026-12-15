@@ -523,8 +523,19 @@ export const fetchStudentScanIns = (studentId, { from, to } = {}) =>
 
 export const fetchStudentBadges = (studentId) =>
     fetchFromBackend(`/students/${studentId}/award-scheme/badges`).then(data => normaliseList(data, normaliseIssuedAward));
-export const fetchStudentDecorations = (studentId) =>
-    fetchFromBackend(`/students/${studentId}/award-scheme/decorations?context=all&_itemsPerPage=300`).then(data => normaliseList(data, normaliseIssuedAward));
+export const fetchStudentDecorations = async (studentId, yearGroup) => {
+    const currentYear = new Date().getFullYear();
+    const currentYearGroup = Number(yearGroup);
+    const firstYear = Number.isInteger(currentYearGroup) && currentYearGroup >= 7 && currentYearGroup <= 12
+        ? currentYear - (currentYearGroup - 7)
+        : currentYear;
+    const years = Array.from({ length: currentYear - firstYear + 1 }, (_, index) => firstYear + index);
+    const records = await Promise.all(years.map(year =>
+        fetchFromBackend(`/students/${studentId}/award-scheme/decorations?context=${year}&_itemsPerPage=300`)
+            .then(data => normaliseList(data, normaliseIssuedAward))
+    ));
+    return records.flat();
+};
 export const fetchStudentPrizes = (studentId) =>
     fetchFromBackend(`/students/${studentId}/award-scheme/prizes`).then(data => normaliseList(data, normaliseIssuedPrize));
 export const fetchStudentRollover = (studentId) =>

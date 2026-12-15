@@ -156,13 +156,13 @@ export const calendarPage = (studentId, monthDate) => ({
 
 const settle = (promise, fallback) => promise.then(value => ({ ok: true, value }), () => ({ ok: false, value: fallback }));
 
-export const awardsPage = (studentId) => ({
+export const awardsPage = (studentId, yearGroup) => ({
     key: `awards:${studentId}`,
     load: async (previous) => {
         const results = await Promise.all([
             settle(fetchStudentAwards(studentId), previous?.awards ?? []),
             settle(fetchStudentBadges(studentId), previous?.badges ?? []),
-            settle(fetchStudentDecorations(studentId), previous?.decorations ?? []),
+            settle(fetchStudentDecorations(studentId, yearGroup), previous?.decorations ?? []),
             settle(fetchStudentPrizes(studentId), previous?.prizes ?? []),
             settle(fetchStudentRollover(studentId), previous?.rollover ?? null),
             settle(fetchGlobalAwards(), previous?.catalog ?? []),
