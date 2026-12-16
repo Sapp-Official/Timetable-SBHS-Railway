@@ -62,56 +62,11 @@ export const getOauthConfig = () => ({
   redirectUri: REDIRECT_URI || '(Not configured)',
 });
 
-export const requestLocalNetworkPermission = async () => {
-  if (typeof window === 'undefined') return 'unsupported';
-
-  if (navigator.permissions?.query) {
-    try {
-      const status = await navigator.permissions.query({ name: 'local-network-access' });
-      if (status.state === 'granted' || status.state === 'denied') {
-        return status.state;
-      }
-    } catch {
-      // Browser does not support querying 'local-network-access'
-    }
-  }
-
-  // Actively trigger the browser's Local Network Access prompt by making a
-  // lightweight local-network request (not loopback, which prompts for
-  // "other apps and services on this device"). Connection failure is expected and ignored.
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 1500);
-  try {
-    await fetch('http://192.168.0.1/', {
-      mode: 'no-cors',
-      cache: 'no-store',
-      signal: controller.signal,
-    });
-  } catch {
-    // Expected when nothing is listening on 192.168.0.1:80 or if aborted/blocked
-  } finally {
-    clearTimeout(timeoutId);
-  }
-
-  if (navigator.permissions?.query) {
-    try {
-      const status = await navigator.permissions.query({ name: 'local-network-access' });
-      return status.state;
-    } catch {
-      // Ignore
-    }
-  }
-
-  return 'prompt';
-};
-
-export const performLogin = async () => {
+export const performLogin = () => {
   if (!CLIENT_ID || !REDIRECT_URI) {
     alert("Configuration Error: Missing Client ID or Redirect URI in .env");
     return;
   }
-
-  await requestLocalNetworkPermission();
 
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   const state = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
