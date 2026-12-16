@@ -96,6 +96,7 @@ const StatCard = ({ label, value, description, icon: Icon, iconClass, ratio }) =
 );
 
 const AdminPanel = ({ user, setView, hiddenPages: propHiddenPages, setHiddenPages, initialTab = null }) => {
+    const isInsider = user?.role === 'Insider';
     const [isAuthenticated, setIsAuthenticated] = useState(false);
 
     const [users, setUsers] = useState([]);
@@ -201,7 +202,7 @@ const AdminPanel = ({ user, setView, hiddenPages: propHiddenPages, setHiddenPage
             fetchLogs(),
             fetchSystemStatus(),
             fetchAdminFeedback(),
-            fetchDeletionRequests()
+            isInsider ? Promise.resolve([]) : fetchDeletionRequests()
         ]);
         const [usersRes, statsRes, logsRes, systemRes, feedbackRes, deletionRes] = results;
 
@@ -803,7 +804,7 @@ const AdminPanel = ({ user, setView, hiddenPages: propHiddenPages, setHiddenPage
                 <div>
                     <h1 className="text-3xl font-bold text-zinc-900 dark:text-white flex items-center gap-3">
                         <ShieldCheck className="w-8 h-8 text-green-500" />
-                        Admin Dashboard
+                        {isInsider ? 'Insider Dashboard' : 'Admin Dashboard'}
                     </h1>
                     <p className="text-zinc-500 dark:text-zinc-400 mt-1">
                         Manage users and system settings
@@ -841,12 +842,12 @@ const AdminPanel = ({ user, setView, hiddenPages: propHiddenPages, setHiddenPage
                 <TabButton id="overview" label="Overview" icon={Activity} />
                 <TabButton id="users" label="Users" icon={Users} />
                 <TabButton id="analytics" label="Analytics" icon={BarChart3} />
-                <TabButton id="broadcast" label="Broadcast" icon={MessageSquare} />
+                {!isInsider && <TabButton id="broadcast" label="Broadcast" icon={MessageSquare} />}
                 <TabButton id="feedback" label="Feedback" icon={MessageCircle} />
-                <TabButton id="notifications" label="Deletion Requests" icon={Trash2} />
-                <TabButton id="build-notes" label="Build Notes" icon={FileCode} />
+                {!isInsider && <TabButton id="notifications" label="Deletion Requests" icon={Trash2} />}
+                {!isInsider && <TabButton id="build-notes" label="Build Notes" icon={FileCode} />}
                 <TabButton id="canvas-links" label="Canvas Links" icon={LinkIcon} />
-                <TabButton id="settings" label="Settings" icon={Settings} />
+                {!isInsider && <TabButton id="settings" label="Settings" icon={Settings} />}
             </nav>
 
             {apiError && (sessionExpired ? (
@@ -1384,6 +1385,7 @@ const AdminPanel = ({ user, setView, hiddenPages: propHiddenPages, setHiddenPage
                     >
                         <option value="All">All Roles</option>
                         <option value="Student">Student</option>
+                        <option value="Insider">Insider</option>
                         <option value="Admin">Admin</option>
                     </select>
                     <div className="relative flex-1 md:w-64">
@@ -1402,19 +1404,21 @@ const AdminPanel = ({ user, setView, hiddenPages: propHiddenPages, setHiddenPage
                 <table className="w-full text-left text-sm">
                     <thead className="bg-zinc-50 dark:bg-zinc-950 text-zinc-500 font-medium">
                         <tr>
-                            <th className="px-6 py-4 w-12 text-center">
-                                <input 
-                                    type="checkbox" 
-                                    className="rounded border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 focus:ring-blue-500"
-                                    checked={filteredUsers.length > 0 && selectedUsers.size === filteredUsers.length}
-                                    onChange={toggleSelectAll}
-                                />
-                            </th>
+                            {!isInsider && (
+                                <th className="px-6 py-4 w-12 text-center">
+                                    <input 
+                                        type="checkbox" 
+                                        className="rounded border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 focus:ring-blue-500"
+                                        checked={filteredUsers.length > 0 && selectedUsers.size === filteredUsers.length}
+                                        onChange={toggleSelectAll}
+                                    />
+                                </th>
+                            )}
                             <th className="px-6 py-4">Name</th>
-                            <th className="px-6 py-4">ID</th>
+                            {!isInsider && <th className="px-6 py-4">ID</th>}
                             <th className="px-6 py-4">Role</th>
                             <th className="px-6 py-4">Year</th>
-                            <th className="px-6 py-4 text-right">Actions</th>
+                            {!isInsider && <th className="px-6 py-4 text-right">Actions</th>}
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
@@ -1435,21 +1439,23 @@ const AdminPanel = ({ user, setView, hiddenPages: propHiddenPages, setHiddenPage
                             </tr>
                         ) : filteredUsers.map((user) => (
                             <tr key={user.id} className={`hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors ${selectedUsers.has(user.id) ? 'bg-zinc-100/50 dark:bg-zinc-900/10' : ''} ${user.blacklisted ? 'opacity-60' : ''}`}>
-                                <td className="px-6 py-4 text-center">
-                                    <input
-                                        type="checkbox"
-                                        className="border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 focus:ring-black"
-                                        checked={selectedUsers.has(user.id)}
-                                        onChange={() => toggleSelectUser(user.id)}
-                                    />
-                                </td>
+                                {!isInsider && (
+                                    <td className="px-6 py-4 text-center">
+                                        <input
+                                            type="checkbox"
+                                            className="border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 focus:ring-black"
+                                            checked={selectedUsers.has(user.id)}
+                                            onChange={() => toggleSelectUser(user.id)}
+                                        />
+                                    </td>
+                                )}
                                 <td className="px-6 py-4">
                                     <div>
                                         <div className={`font-semibold text-zinc-900 dark:text-white ${user.blacklisted ? 'line-through' : ''}`}>{user.name}</div>
-                                        <div className="text-zinc-500 text-xs">{user.email}</div>
+                                        {!isInsider && user.email && <div className="text-zinc-500 text-xs">{user.email}</div>}
                                     </div>
                                 </td>
-                                <td className="px-6 py-4 text-zinc-600 dark:text-zinc-400 font-mono text-xs">{user.id}</td>
+                                {!isInsider && <td className="px-6 py-4 text-zinc-600 dark:text-zinc-400 font-mono text-xs">{user.id}</td>}
                                 <td className="px-6 py-4">
                                     <span className={`inline-flex items-center px-2.5 py-0.5 border text-xs font-semibold
                                             ${user.role === 'Admin' ? 'bg-black text-white dark:bg-white dark:text-black border-black dark:border-white' :
@@ -1458,6 +1464,7 @@ const AdminPanel = ({ user, setView, hiddenPages: propHiddenPages, setHiddenPage
                                     </span>
                                 </td>
                                 <td className="px-6 py-4 text-zinc-600 dark:text-zinc-400">{user.year}</td>
+                                {!isInsider && (
                                 <td className="px-6 py-4 text-right relative">
                                     <div className="flex justify-end gap-2">
                                         <button
@@ -1502,6 +1509,7 @@ const AdminPanel = ({ user, setView, hiddenPages: propHiddenPages, setHiddenPage
                                         </div>
                                     </div>
                                 </td>
+                                )}
                             </tr>
                         ))}
                     </tbody>
@@ -2205,7 +2213,8 @@ const AdminPanel = ({ user, setView, hiddenPages: propHiddenPages, setHiddenPage
                         <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">Role</label>
                         <select name="role" defaultValue={editingUser.role} className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-lg dark:text-white">
                             <option value="Student">Student</option>
-                            <option value="Admin">Admin</option>
+                            <option value="Insider">Insider</option>
+                        <option value="Admin">Admin</option>
                         </select>
                     </div>
                     <div className="pt-4">

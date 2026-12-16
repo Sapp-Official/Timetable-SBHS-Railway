@@ -506,8 +506,8 @@ async function upsertUser(newUser) {
 }
 
 async function updateUserById(id, updates) {
-    if (updates.role !== undefined && !['Student', 'Admin'].includes(updates.role)) {
-        return { error: 'Invalid role. Must be Student or Admin' };
+    if (updates.role !== undefined && !['Student', 'Insider', 'Admin'].includes(updates.role)) {
+        return { error: 'Invalid role. Must be Student, Insider, or Admin' };
     }
 
     if (!isDbEnabled) {
@@ -762,9 +762,10 @@ async function getUserById(id) {
     };
 }
 
-const requireAdminAuth = async (req, res, next) => {
+const createRoleAuth = (allowedRoles) => async (req, res, next) => {
     if (process.env.BYPASS_AUTH === 'true') {
         req.user = { studentId: '449130511', givenName: 'Local', surname: 'Admin', email: 'admin@sbhs.nsw.edu.au', yearGroup: '12' };
+        req.userRole = 'Admin';
         if (!isAllowedStagingUser(req.user)) return rejectRestrictedStagingUser(res);
         return next();
     }
@@ -778,8 +779,9 @@ const requireAdminAuth = async (req, res, next) => {
     try {
         const dbUser = await getUserById(studentId);
         if (dbUser) {
-            if (dbUser.role === 'Admin') {
+            if (allowedRoles.includes(dbUser.role)) {
                 req.user = userData;
+                req.userRole = dbUser.role;
                 return next();
             } else {
                 return res.status(403).json({ error: 'Forbidden: Admin access required' });
@@ -792,11 +794,15 @@ const requireAdminAuth = async (req, res, next) => {
     const adminIds = getAdminIds();
     if (adminIds.includes(studentId)) {
         req.user = userData;
+        req.userRole = 'Admin';
         return next();
     }
 
     return res.status(403).json({ error: 'Forbidden: Admin access required' });
 };
+
+const requireAdminAuth = createRoleAuth(['Admin']);
+const requireAdminOrInsiderAuth = createRoleAuth(['Admin', 'Insider']);
 
 const requireAuth = requireAdminAuth;
 
@@ -852,9 +858,17 @@ anonymizeCanvasContributions = registerCanvasLinkRoutes(app, {
     db,
     isDbEnabled,
     requireStudentAuth,
-    requireAdminAuth,
+    requireAdminAuth: requireAdminOrInsiderAuth,
     getUserById,
-    isAdminUser,
+    isAdminUser: async (studentId) => {
+        try {
+            const dbUser = await getUserById(studentId);
+            if (dbUser && ['Admin', 'Insider'].includes(dbUser.role)) return true;
+        } catch (e) {
+            console.error('[auth] Canvas link role check failed:', e?.message || e);
+        }
+        return isAdminUser(studentId);
+    },
     addLog,
     getMemoryUsers: () => users
 });
@@ -1600,7 +1614,7 @@ app.put('/api/users/:id', requireAuth, async (req, res) => {
     }
 });
 
-app.get('/api/stats', requireAuth, async (req, res) => {
+app.get('/api/stats', requireAdminOrInsiderAuth, async (req, res) => {
     try {
         const allUsers = await listUsers();
         const state = await getSystemState();
@@ -1758,7 +1772,7 @@ app.get('/api/stats', requireAuth, async (req, res) => {
     }
 });
 
-app.get('/api/logs', requireAuth, async (req, res) => {
+app.get('/api/logs', requireAdminOrInsiderAuth, async (req, res) => {
     try {
         const out = await listLogs(100);
         res.json(out);
@@ -2070,9 +2084,29 @@ app.delete('/api/admin/build-notes/:id', requireAuth, async (req, res) => {
     }
 });
 
-app.get('/api/users', requireAuth, async (req, res) => {
+const maskNameForInsider = (fullName) => {
+    const parts = String(fullName || '').trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return 'Unknown';
+    if (parts.length === 1) return parts[0];
+    return `${parts[0]} ${parts[parts.length - 1][0]}.`;
+};
+
+app.get('/api/users', requireAdminOrInsiderAuth, async (req, res) => {
     try {
         const out = await listUsers();
+        if (req.userRole === 'Insider') {
+            return res.json(out.map((u, idx) => ({
+                id: `hidden-${idx}`,
+                name: maskNameForInsider(u.name),
+                year: u.year,
+                role: u.role,
+                status: u.status,
+                lastLogin: u.lastLogin,
+                subscriptionStatus: u.subscriptionStatus,
+                showSupporter: u.showSupporter,
+                blacklisted: u.blacklisted,
+            })));
+        }
         res.json(out);
     } catch (e) {
         console.error('Users error:', e);
@@ -2275,7 +2309,7 @@ app.put('/api/admin/deletion-requests/:id', requireAuth, async (req, res) => {
     }
 });
 
-app.get('/api/admin/feedback', requireAuth, async (req, res) => {
+app.get('/api/admin/feedback', requireAdminOrInsiderAuth, async (req, res) => {
     try {
         let entries = [];
         if (!isDbEnabled) {
@@ -2284,15 +2318,16 @@ app.get('/api/admin/feedback', requireAuth, async (req, res) => {
                 return {
                     ...f,
                     name: u ? u.name : 'Unknown Student',
-                    email: u ? u.email : `${f.studentId}@student.sbhs.nsw.edu.au`
+                    email: u ? u.email : `${f.studentId}@student.sbhs.nsw.edu.au`,
+                    submitterRole: u?.role || 'Student'
                 };
             });
         } else {
             const result = await db.query(
-                `SELECT f.id, f.ticket_number, f.student_id, f.category, f.severity, f.details, f.status, f.created_at, f.updated_at, u.name, u.email
+                `SELECT f.id, f.ticket_number, f.student_id, f.category, f.severity, f.details, f.status, f.created_at, f.updated_at, u.name, u.email, u.role AS submitter_role
                  FROM app_feedback f
                  LEFT JOIN app_users u ON f.student_id = u.id
-                 ORDER BY f.created_at DESC`
+                 ORDER BY (CASE WHEN u.role = 'Insider' THEN 0 WHEN u.role = 'Admin' THEN 1 ELSE 2 END), f.created_at DESC`
             );
             entries = result.rows.map(row => ({
                 id: row.id,
@@ -2305,8 +2340,13 @@ app.get('/api/admin/feedback', requireAuth, async (req, res) => {
                 createdAt: toIso(row.created_at),
                 updatedAt: toIso(row.updated_at),
                 name: row.name || 'Unknown Student',
-                email: row.email || `${row.student_id}@student.sbhs.nsw.edu.au`
+                email: row.email || `${row.student_id}@student.sbhs.nsw.edu.au`,
+                submitterRole: row.submitter_role || 'Student'
             }));
+        }
+        if (!isDbEnabled) {
+            const rank = { Insider: 0, Admin: 1, Student: 2 };
+            entries.sort((a, b) => (rank[a.submitterRole] ?? 2) - (rank[b.submitterRole] ?? 2));
         }
         res.json(entries);
     } catch (e) {

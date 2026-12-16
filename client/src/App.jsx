@@ -602,7 +602,7 @@ function App() {
     }, [broadcastNotices]);
 
     useEffect(() => {
-        if (user?.role !== 'Admin') {
+        if (!['Admin', 'Insider'].includes(user?.role)) {
             setAdminNotices([]);
             return undefined;
         }
@@ -1183,7 +1183,7 @@ function App() {
 
     useEffect(() => {
         if (!user) return;
-        const warm = () => warmPages(user.role === 'Admin');
+        const warm = () => warmPages(['Admin', 'Insider'].includes(user.role));
         if ('requestIdleCallback' in window) {
             const id = window.requestIdleCallback(warm, { timeout: 3000 });
             return () => window.cancelIdleCallback(id);
@@ -1347,18 +1347,6 @@ function App() {
         return () => window.removeEventListener('popstate', onPopState);
     }, []);
 
-    if ((maintenance || user?.blacklisted) && currentView !== 'admin' && user?.role !== 'Admin') {
-        return (
-            <div className="min-h-screen bg-zinc-950 flex flex-col items-center justify-center p-8 text-center">
-                <div className="bg-red-900/20 p-6 rounded-full border border-red-500/20 mb-6 animate-pulse">
-                    <AlertOctagon size={64} className="text-red-500" />
-                </div>
-                <h1 className="text-3xl font-bold text-white mb-2">System Maintenance</h1>
-                <p className="text-zinc-400 max-w-md">Synchron is currently undergoing scheduled maintenance. Please check back later.</p>
-            </div>
-        );
-    }
-
     if (loading) {
         return (
             <div className="min-h-screen bg-white dark:bg-zinc-950 flex items-center justify-center transition-colors">
@@ -1371,6 +1359,18 @@ function App() {
                         </p>
                     )}
                 </div>
+            </div>
+        );
+    }
+
+    if (((maintenance && !['Admin', 'Insider'].includes(user?.role)) || (user?.blacklisted && user?.role !== 'Admin')) && currentView !== 'admin') {
+        return (
+            <div className="min-h-screen bg-zinc-950 flex flex-col items-center justify-center p-8 text-center">
+                <div className="bg-red-900/20 p-6 rounded-full border border-red-500/20 mb-6 animate-pulse">
+                    <AlertOctagon size={64} className="text-red-500" />
+                </div>
+                <h1 className="text-3xl font-bold text-white mb-2">System Maintenance</h1>
+                <p className="text-zinc-400 max-w-md">Synchron is currently undergoing scheduled maintenance. Please check back later.</p>
             </div>
         );
     }
@@ -1429,7 +1429,7 @@ function App() {
                 <div aria-hidden className="pointer-events-none absolute -z-10 inset-x-0 top-14 h-72 m-dots" />
 
                 <div className="relative flex-1 min-h-0 flex flex-col overflow-x-hidden overflow-y-auto">
-                {maintenance && user?.role === 'Admin' && (
+                {maintenance && ['Admin', 'Insider'].includes(user?.role) && (
                     <div className="mx-4 md:mx-8 mt-6 -mb-2 px-4 py-3 shrink-0 rounded-xl flex items-center gap-3 text-sm font-medium bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-500/20 dark:text-amber-400 border">
                         <AlertTriangle size={18} className="shrink-0" />
                         <span className="flex-1">Maintenance Mode Active - Admin Access Only</span>

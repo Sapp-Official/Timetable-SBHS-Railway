@@ -209,7 +209,7 @@ export const summariseAwards = ({
         const earned = levels.filter(n => n.state === 'earned');
         const next = levels.find(n => n.state !== 'earned') || null;
         const basePoints = earned.length ? Math.max(...earned.map(n => n.pointsRequired)) : 0;
-        const levelGap = next ? Math.max(0, next.pointsRequired - basePoints) : 0;
+        const levelGap = next ? 30 : 0;
         return {
             id: String(levels[0].fromGroup ?? 'all'),
             name: areaName(levels),

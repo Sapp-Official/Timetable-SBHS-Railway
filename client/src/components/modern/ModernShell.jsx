@@ -103,8 +103,9 @@ export const BrandMark = ({ className = '' }) => (
 );
 
 export const ModernSidebar = ({ currentView, setView, user, hiddenPages = [] }) => {
-    const groups = buildNavGroups(user?.role === 'Admin', hiddenPages).filter(group => group.items.length > 0);
-    const plan = [user?.yearGroup ? `Year ${user.yearGroup}` : null, user?.role === 'Admin' ? 'Admin' : null]
+    const canViewAdmin = ['Admin', 'Insider'].includes(user?.role);
+    const groups = buildNavGroups(canViewAdmin, hiddenPages).filter(group => group.items.length > 0);
+    const plan = [user?.yearGroup ? `Year ${user.yearGroup}` : null, user?.role === 'Admin' ? 'Admin' : user?.role === 'Insider' ? 'Insider' : null]
         .filter(Boolean).join(' · ') || 'Student';
 
     const isItemActive = (itemId) => {
@@ -125,7 +126,7 @@ export const ModernSidebar = ({ currentView, setView, user, hiddenPages = [] }) 
             <nav className="flex-1 overflow-y-auto -mx-1 px-1">
                 {groups.map((group, index) => (
                     <div key={group.label} className={index > 0 ? 'mt-3 border-t border-zinc-900/[0.07] pt-3 dark:border-white/[0.07]' : ''}>
-                        <ul className={group.compactLinks ? 'flex w-full' : 'space-y-0.5'}>
+                        <ul className={group.compactLinks ? 'flex w-full gap-2 px-0.5' : 'space-y-0.5'}>
                             {group.items.map(({ id, icon: Icon, href, label }) => {
                                 if (href) {
                                     return (
@@ -136,7 +137,7 @@ export const ModernSidebar = ({ currentView, setView, user, hiddenPages = [] }) 
                                                 rel="noopener noreferrer"
                                                 title={label}
                                                 aria-label={label}
-                                                className={`group relative ${group.compactLinks ? 'w-full h-10 justify-center px-3' : 'w-full gap-2.5 px-2.5 py-[7px]'} flex items-center rounded-lg text-[13.5px] transition-colors text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-900/[0.04] dark:hover:bg-white/[0.04]`}
+                                                className={`group relative ${group.compactLinks ? 'w-full h-10 justify-center px-3 rounded-xl bg-zinc-900/[0.045] dark:bg-white/[0.055] hover:bg-zinc-900/[0.08] dark:hover:bg-white/[0.1]' : 'w-full gap-2.5 px-2.5 py-[7px] rounded-lg hover:bg-zinc-900/[0.04] dark:hover:bg-white/[0.04]'} flex items-center text-[13.5px] transition-colors text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white`}
                                             >
                                                 <Icon size={group.compactLinks && id === 'link-portal' ? 19 : 16} strokeWidth={1.8} className="shrink-0" />
                                                 {!group.compactLinks && <><span className="flex-1 text-left font-medium">{label}</span><ArrowUpRight size={13} className="opacity-0 -translate-x-0.5 group-hover:opacity-60 group-hover:translate-x-0 transition" /></>}
@@ -524,13 +525,13 @@ export const buildCommands = ({ user, setView, theme, toggleTheme, onSignOut, hi
         return true;
     });
 
-    const navCommands = buildNavGroups(user?.role === 'Admin', hiddenPages)
+    const navCommands = buildNavGroups(['Admin', 'Insider'].includes(user?.role), hiddenPages)
         .flatMap(g => g.items)
         .filter(item => item.id !== 'link-portal' && item.id !== 'link-canvas' && item.id !== 'link-gmail')
         .sort((a, b) => Boolean(a.href) - Boolean(b.href))
         .map(item => ({
             id: `nav-${item.id}`,
-            group: item.id === 'admin' ? 'Admin' : item.href ? 'Links' : 'Go to',
+            group: item.id === 'admin' ? (user?.role === 'Insider' ? 'Insider' : 'Admin') : item.href ? 'Links' : 'Go to',
             label: item.label || VIEW_LABELS[item.id],
             icon: item.icon,
             run: item.href ? () => window.open(item.href, '_blank', 'noopener') : () => setView(item.id)
