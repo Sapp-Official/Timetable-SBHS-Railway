@@ -77,17 +77,18 @@ export const requestLocalNetworkPermission = async () => {
   }
 
   // Actively trigger the browser's Local Network Access prompt by making a
-  // lightweight loopback request. Connection refusal is expected and ignored.
+  // lightweight local-network request (not loopback, which prompts for
+  // "other apps and services on this device"). Connection failure is expected and ignored.
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 1500);
   try {
-    await fetch('http://127.0.0.1/', {
+    await fetch('http://192.168.0.1/', {
       mode: 'no-cors',
       cache: 'no-store',
       signal: controller.signal,
     });
   } catch {
-    // Expected when nothing is listening on 127.0.0.1:80 or if aborted/blocked
+    // Expected when nothing is listening on 192.168.0.1:80 or if aborted/blocked
   } finally {
     clearTimeout(timeoutId);
   }
