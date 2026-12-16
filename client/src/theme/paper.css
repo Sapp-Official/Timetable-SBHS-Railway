@@ -122,7 +122,7 @@ html[data-ui="modern"][data-look="paper"] :is(.text-xl, .text-2xl) { letter-spac
 html[data-ui="modern"][data-look="paper"] h1.look-greeting {
   font-family: var(--serif);
   font-weight: 400;
-  font-size: clamp(18px, 4.4vw, 54px);
+  font-size: clamp(36px, 4.4vw, 54px);
   line-height: 1.04;
   letter-spacing: -0.02em;
 }
