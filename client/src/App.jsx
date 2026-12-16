@@ -1403,6 +1403,7 @@ function App() {
 
             <main className="app-shell-main relative isolate flex-1 min-w-0 flex flex-col overflow-hidden bg-m-panel md:my-2 md:mr-2 md:rounded-2xl md:border border-m-line md:shadow-[0_1px_3px_rgb(0_0_0/0.04)]">
                 <ModernTopbar
+                    user={user}
                     currentView={currentView}
                     setView={setCurrentView}
                     theme={theme}
@@ -1699,6 +1700,7 @@ function App() {
             </main>
 
             <ModernDock
+                user={user}
                 currentView={currentView}
                 setView={setCurrentView}
                 onOpenPalette={() => setPaletteOpen(true)}
