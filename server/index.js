@@ -860,7 +860,15 @@ anonymizeCanvasContributions = registerCanvasLinkRoutes(app, {
     requireStudentAuth,
     requireAdminAuth: requireAdminOrInsiderAuth,
     getUserById,
-    isAdminUser,
+    isAdminUser: async (studentId) => {
+        try {
+            const dbUser = await getUserById(studentId);
+            if (dbUser && ['Admin', 'Insider'].includes(dbUser.role)) return true;
+        } catch (e) {
+            console.error('[auth] Canvas link role check failed:', e?.message || e);
+        }
+        return isAdminUser(studentId);
+    },
     addLog,
     getMemoryUsers: () => users
 });
@@ -2310,15 +2318,16 @@ app.get('/api/admin/feedback', requireAdminOrInsiderAuth, async (req, res) => {
                 return {
                     ...f,
                     name: u ? u.name : 'Unknown Student',
-                    email: u ? u.email : `${f.studentId}@student.sbhs.nsw.edu.au`
+                    email: u ? u.email : `${f.studentId}@student.sbhs.nsw.edu.au`,
+                    submitterRole: u?.role || 'Student'
                 };
             });
         } else {
             const result = await db.query(
-                `SELECT f.id, f.ticket_number, f.student_id, f.category, f.severity, f.details, f.status, f.created_at, f.updated_at, u.name, u.email
+                `SELECT f.id, f.ticket_number, f.student_id, f.category, f.severity, f.details, f.status, f.created_at, f.updated_at, u.name, u.email, u.role AS submitter_role
                  FROM app_feedback f
                  LEFT JOIN app_users u ON f.student_id = u.id
-                 ORDER BY f.created_at DESC`
+                 ORDER BY (CASE WHEN u.role = 'Insider' THEN 0 WHEN u.role = 'Admin' THEN 1 ELSE 2 END), f.created_at DESC`
             );
             entries = result.rows.map(row => ({
                 id: row.id,
@@ -2331,8 +2340,13 @@ app.get('/api/admin/feedback', requireAdminOrInsiderAuth, async (req, res) => {
                 createdAt: toIso(row.created_at),
                 updatedAt: toIso(row.updated_at),
                 name: row.name || 'Unknown Student',
-                email: row.email || `${row.student_id}@student.sbhs.nsw.edu.au`
+                email: row.email || `${row.student_id}@student.sbhs.nsw.edu.au`,
+                submitterRole: row.submitter_role || 'Student'
             }));
+        }
+        if (!isDbEnabled) {
+            const rank = { Insider: 0, Admin: 1, Student: 2 };
+            entries.sort((a, b) => (rank[a.submitterRole] ?? 2) - (rank[b.submitterRole] ?? 2));
         }
         res.json(entries);
     } catch (e) {
