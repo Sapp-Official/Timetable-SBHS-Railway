@@ -721,11 +721,11 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
             <header className={showScanPill ? 'mb-1 md:mb-3' : 'mb-3 md:mb-8'}>
                 <div className="md:flex md:items-center md:justify-between md:gap-4">
                     <div className="min-w-0">
-                        <h1 className="look-greeting text-[28px] md:text-[34px] font-semibold tracking-tight leading-tight text-zinc-900 dark:text-white">
+                        <h1 className="look-greeting whitespace-nowrap text-[clamp(16px,5vw,28px)] md:text-[34px] font-semibold tracking-tight leading-tight text-zinc-900 dark:text-white">
                             {isBirthday
-                                ? <>Happy birthday <span className={`look-swipe text-accent${animateGreeting ? ' look-swipe--animate' : ''}`}>{user?.givenName || 'there'}</span>!</>
+                                ? <>Happy birthday <span className={`look-swipe text-accent${animateGreeting ? ' look-swipe--animate' : ''}`}>{user?.givenName || 'there'}</span><span className="relative z-[1]">!</span></>
                                 : isLastDayOfTerm
-                                    ? <>Have a great break, <span className={`look-swipe text-accent${animateGreeting ? ' look-swipe--animate' : ''}`}>{user?.givenName || 'there'}</span>!</>
+                                    ? <>Have a great break, <span className={`look-swipe text-accent${animateGreeting ? ' look-swipe--animate' : ''}`}>{user?.givenName || 'there'}</span><span className="relative z-[1]">!</span></>
                                     : <>{getGreeting(now.getHours())}, <span className={`look-swipe text-accent${animateGreeting ? ' look-swipe--animate' : ''}`}>{user?.givenName || 'there'}</span></>}
                         </h1>
                         {showScanPill && (
