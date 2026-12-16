@@ -164,7 +164,7 @@ export const ModernSidebar = ({ currentView, setView, user, hiddenPages = [] }) 
                                                 />
                                             )}
                                             <Icon size={16} strokeWidth={active ? 2.1 : 1.8} className={`relative shrink-0 ${active ? 'text-accent' : ''}`} />
-                                            <span className="relative flex-1 text-left font-medium">{VIEW_LABELS[id]}</span>
+                                            <span className="relative flex-1 text-left font-medium">{id === 'admin' && user?.role === 'Insider' ? 'Insider' : VIEW_LABELS[id]}</span>
                                         </button>
                                     </li>
                                 );
@@ -230,7 +230,7 @@ export const ModernTopbar = ({
                             exit={{ opacity: 0 }}
                             transition={{ duration: 0.14 }}
                         >
-                            {VIEW_LABELS[currentView] || currentView}
+                            {currentView === 'admin' && user?.role === 'Insider' ? 'Insider' : (VIEW_LABELS[currentView] || currentView)}
                         </motion.span>
                     </AnimatePresence>
                 </h1>
@@ -312,7 +312,7 @@ export const ModernDock = ({ currentView, setView, onOpenPalette, hiddenPages = 
                         <button
                             key={id}
                             onClick={() => setView(id)}
-                            aria-label={VIEW_LABELS[id]}
+                            aria-label={id === 'admin' && user?.role === 'Insider' ? 'Insider' : VIEW_LABELS[id]}
                             aria-current={active ? 'page' : undefined}
                             className={`${itemClass} ${active ? 'text-zinc-900 dark:text-white' : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'}`}
                         >
@@ -532,7 +532,7 @@ export const buildCommands = ({ user, setView, theme, toggleTheme, onSignOut, hi
         .map(item => ({
             id: `nav-${item.id}`,
             group: item.id === 'admin' ? (user?.role === 'Insider' ? 'Insider' : 'Admin') : item.href ? 'Links' : 'Go to',
-            label: item.label || VIEW_LABELS[item.id],
+            label: item.label || (item.id === 'admin' && user?.role === 'Insider' ? 'Insider' : VIEW_LABELS[item.id]),
             icon: item.icon,
             run: item.href ? () => window.open(item.href, '_blank', 'noopener') : () => setView(item.id)
         }));
