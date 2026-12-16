@@ -7,7 +7,7 @@ import { applyPeriodVariations, describeClass, isBreakBell, isBreakStylePeriod, 
 import { openPipWindow, renderPipTimer } from '../utils/pipTimer';
 import { useCanvasLinks } from '../context/CanvasLinksContext';
 import { fetchDayTimetable, fetchStudentAttendanceScanIn, fetchStudentEnrolments, peekDayTimetable } from '../services/api';
-import { termsPage, closureLabel } from '../services/pageData';
+import { termsPage, monthEventsPage, isNearTermEnd, isLastSchoolDayBeforeHolidays } from '../services/pageData';
 import { useCachedLoad } from '../utils/pageCache';
 import { hasNoteFlowHighlightAnimationPlayed, markNoteFlowHighlightAnimationPlayed } from './study/noteflow';
 
@@ -513,6 +513,10 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
     const todayKey = sydneyDateKey(now);
     const termsInfo = termsPage(Number(todayKey.slice(0, 4)));
     const { data: terms } = useCachedLoad(termsInfo.key, termsInfo.load);
+    const todayDate = useMemo(() => parseISO(todayKey), [todayKey]);
+    const nearTermEnd = useMemo(() => isNearTermEnd(todayDate, terms), [todayDate, terms]);
+    const eventsInfo = nearTermEnd && user?.studentId ? monthEventsPage(todayDate) : null;
+    const { data: todayEvents } = useCachedLoad(eventsInfo?.key ?? null, eventsInfo?.load);
     useEffect(() => {
         if (!user?.studentId) {
             setBirthDate(null);
@@ -704,10 +708,9 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
         ? 'bg-emerald-500'
         : scanUrgent ? 'bg-red-500' : 'bg-amber-500';
     const isBirthday = isBirthdayOn(birthDate, todayKey);
-    const isLastDayOfTerm = useMemo(() => {
-        const nextDate = new Date(`${addDaysToKey(todayKey, 1)}T00:00:00Z`);
-        return closureLabel(nextDate, terms) === 'School holidays';
-    }, [todayKey, terms]);
+    const isLastDayOfTerm = useMemo(() => (
+        nearTermEnd && isLastSchoolDayBeforeHolidays(todayDate, terms, todayEvents)
+    ), [nearTermEnd, todayDate, terms, todayEvents]);
 
     const headerWidth = showRail ? 'max-w-5xl' : 'max-w-3xl';
     const contentWidth = isCycle ? 'max-w-6xl' : headerWidth;

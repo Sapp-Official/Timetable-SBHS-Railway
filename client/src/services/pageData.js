@@ -1,4 +1,4 @@
-import { format, getDay, startOfMonth, endOfMonth } from 'date-fns';
+import { format, getDay, addDays, startOfMonth, endOfMonth, parseISO } from 'date-fns';
 import {
     fetchCalendarEvents,
     fetchDateInfo,
@@ -85,6 +85,34 @@ export const closureLabel = (date, termsData, eventsData = null) => {
     }
     if (spans.length === 0) return null;
     return insideTerm ? null : 'School holidays';
+};
+
+const TERM_END_WINDOW_DAYS = 21;
+
+export const isNearTermEnd = (date, termsData) => {
+    if (!termsData) return false;
+    const dow = getDay(date);
+    if (dow === 0 || dow === 6) return false;
+    const key = format(date, 'yyyy-MM-dd');
+    const span = termSpans(termsData).find(t => key >= t.start && key <= t.end);
+    if (!span) return false;
+    return key >= format(addDays(parseISO(span.end), -TERM_END_WINDOW_DAYS), 'yyyy-MM-dd');
+};
+
+export const monthEventsPage = (monthDate) => ({
+    key: `month-events:v1:${format(startOfMonth(monthDate), 'yyyy-MM')}`,
+    load: () => fetchCalendarEvents(startOfMonth(monthDate), endOfMonth(monthDate))
+});
+
+export const isLastSchoolDayBeforeHolidays = (date, termsData, eventsData = null) => {
+    if (!isNearTermEnd(date, termsData)) return false;
+    if (closureLabel(date, termsData, eventsData) !== null) return false;
+    for (let offset = 1; offset <= 21; offset++) {
+        const label = closureLabel(addDays(date, offset), termsData, eventsData);
+        if (label === 'School holidays') return true;
+        if (label === null) return false;
+    }
+    return false;
 };
 
 const loadMonth = async (monthDate) => {
