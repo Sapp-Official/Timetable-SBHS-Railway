@@ -806,9 +806,6 @@ const AdminPanel = ({ user, setView, hiddenPages: propHiddenPages, setHiddenPage
                         <ShieldCheck className="w-8 h-8 text-green-500" />
                         {isInsider ? 'Insider Dashboard' : 'Admin Dashboard'}
                     </h1>
-                    <p className="text-zinc-500 dark:text-zinc-400 mt-1">
-                        Manage users and system settings
-                    </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                     <button
@@ -1459,6 +1456,7 @@ const AdminPanel = ({ user, setView, hiddenPages: propHiddenPages, setHiddenPage
                                 <td className="px-6 py-4">
                                     <span className={`inline-flex items-center px-2.5 py-0.5 border text-xs font-semibold
                                             ${user.role === 'Admin' ? 'bg-black text-white dark:bg-white dark:text-black border-black dark:border-white' :
+                                            user.role === 'Insider' ? 'bg-zinc-200 text-zinc-800 dark:bg-zinc-700 dark:text-zinc-200 border-zinc-300 dark:border-zinc-600' :
                                             'bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200 border-zinc-200 dark:border-zinc-700'}`}>
                                         {user.role}
                                     </span>
