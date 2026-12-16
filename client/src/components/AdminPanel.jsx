@@ -181,7 +181,7 @@ const AdminPanel = ({ user, setView, hiddenPages: propHiddenPages, setHiddenPage
     const [noteSuccessMsg, setNoteSuccessMsg] = useState('');
 
     useEffect(() => {
-        if (user && user.role === 'Admin') {
+        if (user && ['Admin', 'Insider'].includes(user.role)) {
             setIsAuthenticated(true);
         } else {
             setIsAuthenticated(false);
