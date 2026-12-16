@@ -204,6 +204,7 @@ const IconButton = ({ children, className = '', ...props }) => (
 );
 
 export const ModernTopbar = ({
+    user,
     currentView, setView, theme, toggleTheme, onOpenPalette, onOpenPaletteFocus,
     isOffline, usingCachedData, reauthRequired, onLogin,
     buildNotes = [], adminNotices = [], onOpenBuildNotes, onOpenCanvasLinks, onOpenAdmin
@@ -291,7 +292,7 @@ export const ModernTopbar = ({
     );
 };
 
-export const ModernDock = ({ currentView, setView, onOpenPalette, hiddenPages = [] }) => {
+export const ModernDock = ({ user, currentView, setView, onOpenPalette, hiddenPages = [] }) => {
     const items = [
         { id: 'home', icon: Home, label: 'Home' },
         { id: 'clipboard', icon: Clipboard, label: 'Clipboard' },
