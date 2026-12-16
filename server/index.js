@@ -506,8 +506,8 @@ async function upsertUser(newUser) {
 }
 
 async function updateUserById(id, updates) {
-    if (updates.role !== undefined && !['Student', 'Admin'].includes(updates.role)) {
-        return { error: 'Invalid role. Must be Student or Admin' };
+    if (updates.role !== undefined && !['Student', 'Insider', 'Admin'].includes(updates.role)) {
+        return { error: 'Invalid role. Must be Student, Insider, or Admin' };
     }
 
     if (!isDbEnabled) {
@@ -762,9 +762,10 @@ async function getUserById(id) {
     };
 }
 
-const requireAdminAuth = async (req, res, next) => {
+const createRoleAuth = (allowedRoles) => async (req, res, next) => {
     if (process.env.BYPASS_AUTH === 'true') {
         req.user = { studentId: '449130511', givenName: 'Local', surname: 'Admin', email: 'admin@sbhs.nsw.edu.au', yearGroup: '12' };
+        req.userRole = 'Admin';
         if (!isAllowedStagingUser(req.user)) return rejectRestrictedStagingUser(res);
         return next();
     }
@@ -778,8 +779,9 @@ const requireAdminAuth = async (req, res, next) => {
     try {
         const dbUser = await getUserById(studentId);
         if (dbUser) {
-            if (dbUser.role === 'Admin') {
+            if (allowedRoles.includes(dbUser.role)) {
                 req.user = userData;
+                req.userRole = dbUser.role;
                 return next();
             } else {
                 return res.status(403).json({ error: 'Forbidden: Admin access required' });
@@ -792,11 +794,15 @@ const requireAdminAuth = async (req, res, next) => {
     const adminIds = getAdminIds();
     if (adminIds.includes(studentId)) {
         req.user = userData;
+        req.userRole = 'Admin';
         return next();
     }
 
     return res.status(403).json({ error: 'Forbidden: Admin access required' });
 };
+
+const requireAdminAuth = createRoleAuth(['Admin']);
+const requireAdminOrInsiderAuth = createRoleAuth(['Admin', 'Insider']);
 
 const requireAuth = requireAdminAuth;
 
@@ -852,7 +858,7 @@ anonymizeCanvasContributions = registerCanvasLinkRoutes(app, {
     db,
     isDbEnabled,
     requireStudentAuth,
-    requireAdminAuth,
+    requireAdminAuth: requireAdminOrInsiderAuth,
     getUserById,
     isAdminUser,
     addLog,
@@ -1600,7 +1606,7 @@ app.put('/api/users/:id', requireAuth, async (req, res) => {
     }
 });
 
-app.get('/api/stats', requireAuth, async (req, res) => {
+app.get('/api/stats', requireAdminOrInsiderAuth, async (req, res) => {
     try {
         const allUsers = await listUsers();
         const state = await getSystemState();
@@ -1758,7 +1764,7 @@ app.get('/api/stats', requireAuth, async (req, res) => {
     }
 });
 
-app.get('/api/logs', requireAuth, async (req, res) => {
+app.get('/api/logs', requireAdminOrInsiderAuth, async (req, res) => {
     try {
         const out = await listLogs(100);
         res.json(out);
@@ -2070,9 +2076,29 @@ app.delete('/api/admin/build-notes/:id', requireAuth, async (req, res) => {
     }
 });
 
-app.get('/api/users', requireAuth, async (req, res) => {
+const maskNameForInsider = (fullName) => {
+    const parts = String(fullName || '').trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return 'Unknown';
+    if (parts.length === 1) return parts[0];
+    return `${parts[0]} ${parts[parts.length - 1][0]}.`;
+};
+
+app.get('/api/users', requireAdminOrInsiderAuth, async (req, res) => {
     try {
         const out = await listUsers();
+        if (req.userRole === 'Insider') {
+            return res.json(out.map((u, idx) => ({
+                id: `hidden-${idx}`,
+                name: maskNameForInsider(u.name),
+                year: u.year,
+                role: u.role,
+                status: u.status,
+                lastLogin: u.lastLogin,
+                subscriptionStatus: u.subscriptionStatus,
+                showSupporter: u.showSupporter,
+                blacklisted: u.blacklisted,
+            })));
+        }
         res.json(out);
     } catch (e) {
         console.error('Users error:', e);
@@ -2275,7 +2301,7 @@ app.put('/api/admin/deletion-requests/:id', requireAuth, async (req, res) => {
     }
 });
 
-app.get('/api/admin/feedback', requireAuth, async (req, res) => {
+app.get('/api/admin/feedback', requireAdminOrInsiderAuth, async (req, res) => {
     try {
         let entries = [];
         if (!isDbEnabled) {

@@ -602,7 +602,7 @@ function App() {
     }, [broadcastNotices]);
 
     useEffect(() => {
-        if (user?.role !== 'Admin') {
+        if (!['Admin', 'Insider'].includes(user?.role)) {
             setAdminNotices([]);
             return undefined;
         }
@@ -1183,7 +1183,7 @@ function App() {
 
     useEffect(() => {
         if (!user) return;
-        const warm = () => warmPages(user.role === 'Admin');
+        const warm = () => warmPages(['Admin', 'Insider'].includes(user.role));
         if ('requestIdleCallback' in window) {
             const id = window.requestIdleCallback(warm, { timeout: 3000 });
             return () => window.cancelIdleCallback(id);
