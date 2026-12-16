@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'framer-motion';
 import { ArrowRight, AlertOctagon, X } from 'lucide-react';
 import { performLogin, getOauthConfig, requestLocalNetworkPermission } from '../services/api';
@@ -60,13 +60,10 @@ const AuthErrorDialog = ({ authError, onDismiss }) => {
             </p>
             <button
               type="button"
-              onClick={async () => {
-                await requestLocalNetworkPermission();
-                performLogin();
-              }}
+              onClick={() => requestLocalNetworkPermission()}
               className="mt-3 inline-flex h-8 items-center gap-1.5 rounded-lg bg-amber-500/15 px-3 text-xs font-medium text-amber-900 dark:text-amber-200 hover:bg-amber-500/25 transition-colors"
             >
-              Allow &amp; try again
+              Allow local network access
             </button>
           </div>
         ) : isConfigFailure ? (
@@ -132,6 +129,10 @@ const AuthErrorDialog = ({ authError, onDismiss }) => {
 const LandingPage = ({ authError, clearAuthError }) => {
   const [, setLogoClicks] = useState(0);
   const [useOriginalMark, setUseOriginalMark] = useState(false);
+
+  useEffect(() => {
+    requestLocalNetworkPermission();
+  }, []);
 
   const handleLogoClick = () => {
     setLogoClicks(prev => {
