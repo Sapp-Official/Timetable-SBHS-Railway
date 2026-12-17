@@ -3,11 +3,10 @@ import { Check, Search, Trophy, Award, Medal, Sparkles, Shield, ChevronDown, X, 
 import { useCachedLoad } from '../utils/pageCache';
 import { summariseAwards, RECORD_KINDS } from '../utils/awardScheme';
 import { awardsPage } from '../services/pageData';
-import { IS_STAGING_HOST } from './modern/ModernShell';
 
 const VIEWS = [
     { id: 'overview', label: 'Progress' },
-    ...(IS_STAGING_HOST ? [{ id: 'presentation', label: 'Awards' }] : []),
+    { id: 'presentation', label: 'Awards' },
     { id: 'earn', label: 'Plan' },
     { id: 'house', label: 'House' }
 ];
