@@ -777,7 +777,7 @@ const AwardSchemeView = ({ user, theme = 'light' }) => {
         return (
             <div className="space-y-4" aria-busy="true" aria-label="Loading awards">
                 <div className="h-8 w-56 rounded-lg bg-zinc-900/[0.05] dark:bg-white/[0.06] animate-pulse-subtle" />
-                <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
+                <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
                     <div className="space-y-4">
                         <div className="h-40 rounded-2xl bg-zinc-900/[0.05] dark:bg-white/[0.06] animate-pulse-subtle" />
                         <div className="h-40 rounded-2xl bg-zinc-900/[0.05] dark:bg-white/[0.06] animate-pulse-subtle" />
@@ -820,13 +820,13 @@ const AwardSchemeView = ({ user, theme = 'light' }) => {
             {view === 'presentation' ? (
                 <PresentationNightView decorations={data.decorations} />
             ) : view === 'overview' ? (
-                <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[2fr_1fr] lg:items-start lg:gap-4">
-                    <div className="contents lg:block lg:space-y-4">
+                <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:items-start lg:gap-4">
+                    <div className="contents lg:block lg:min-w-0 lg:space-y-4">
                         <PrizeBanner summary={summary} className="order-1 lg:order-none" />
                         <NominationsCard summary={summary} className="order-3 lg:order-none" />
                         <RecordCard summary={summary} className="order-4 lg:order-none" />
                     </div>
-                    <div className="contents lg:block lg:space-y-4">
+                    <div className="contents lg:block lg:min-w-0 lg:space-y-4">
                         <AreasCard summary={summary} className="order-2 lg:order-none" />
                         <PrizesCard summary={summary} className="hidden lg:block" />
                     </div>

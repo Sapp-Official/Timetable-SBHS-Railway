@@ -197,7 +197,7 @@ const SubjectColoursView = ({ onBack, onColoursChange }) => {
             </section>
 
             {subjectKeys.length > 0 ? (
-                <section className="rounded-xl border border-zinc-900/[0.08] dark:border-white/[0.08] bg-white/70 dark:bg-zinc-900/40 p-4 grid grid-cols-1 sm:grid-cols-[auto,1fr] gap-6 items-start">
+                <section className="rounded-xl border border-zinc-900/[0.08] dark:border-white/[0.08] bg-white/70 dark:bg-zinc-900/40 p-4 grid grid-cols-1 sm:grid-cols-[auto_minmax(0,1fr)] gap-6 items-start">
                     <div className="flex flex-col items-center gap-2">
                         <GradientWheel
                             value={activeColour}

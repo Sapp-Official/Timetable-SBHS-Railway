@@ -374,10 +374,10 @@ const NowCard = ({ slots, nowMin, isLive, clipboardSessions, dayKey, canPopout =
         const raw = p?.fullTitle || p?.title || '';
         return /^sp[\s-]?\d*$/i.test(raw.trim()) ? 'Sport' : raw.replace(/\s*\d+$/, '');
     };
-    const countdownCaption = (slot) => {
+    const countdownCaption = (slot, inTransition = false) => {
         if (!slot) return null;
         if (slot.isEndOfDay) return 'until end of day';
-        return isClass(slot) ? 'until transition' : `until ${slotTitle(slot.period)}`;
+        return isClass(slot) && !inTransition ? 'until transition' : `until ${slotTitle(slot.period)}`;
     };
 
     if (nowMin < dayStart) {
@@ -421,7 +421,7 @@ const NowCard = ({ slots, nowMin, isLive, clipboardSessions, dayKey, canPopout =
         return (
             <RailCard phase={current ? `break-${current.bellId}` : 'between'} inPip={inPip}>
                 <RailLabel aside={aside} inPip={inPip}>{current ? slotTitle(current.period) : 'Between classes'}</RailLabel>
-                <Countdown mins={end - nowMin} caption={countdownCaption(next)} inPip={inPip} />
+                <Countdown mins={end - nowMin} caption={countdownCaption(next, !current)} inPip={inPip} />
                 <Progress value={((nowMin - start) / Math.max(1, end - start)) * 100} inPip={inPip} />
                 <ThenLine slot={next} prefix="Next" inPip={inPip} />
             </RailCard>
