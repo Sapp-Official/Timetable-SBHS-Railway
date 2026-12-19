@@ -5,7 +5,7 @@ import { usePWAInstall } from '../hooks/usePWAInstall';
 import { useCanvasLinks } from '../context/CanvasLinksContext';
 import { classKey } from '../utils/canvasLinks';
 import { festiveThemeAt } from './modern/AmbientLight';
-import { isValidBackgroundUrl } from './modern/AppBackground';
+import { isValidBackgroundUrl, normalizeBackgroundUrl } from './modern/AppBackground';
 
 const ACCENTS = [
     { id: 'navy', name: 'Navy Blue', swatch: '#233B79' },
@@ -136,9 +136,10 @@ const SettingsView = ({
             setBackgroundError(true);
             return;
         }
+        const normalized = normalizeBackgroundUrl(value);
         setBackgroundError(false);
-        if (value !== (background?.image || '')) {
-            setBackground({ image: value, dim: backgroundDim });
+        if (normalized !== (background?.image || '')) {
+            setBackground({ image: normalized, dim: backgroundDim });
         }
     };
 

@@ -20,11 +20,33 @@ export const isValidBackgroundUrl = (value) => {
     }
 };
 
+/**
+ * Rewrites Google Drive share links (e.g. /file/d/<id>/view, /open?id=<id>, /uc?id=<id>)
+ * into a direct image URL so they work in <img> without extra requests.
+ */
+export const normalizeBackgroundUrl = (value) => {
+    if (!isValidBackgroundUrl(value)) return '';
+    const trimmed = value.trim();
+    try {
+        const url = new URL(trimmed);
+        if (url.hostname === 'drive.google.com') {
+            const fileMatch = url.pathname.match(/^\/file\/d\/([^/]+)/);
+            const id = fileMatch?.[1] || url.searchParams.get('id');
+            if (id && (fileMatch || url.pathname === '/open' || url.pathname === '/uc')) {
+                return `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w1920`;
+            }
+        }
+    } catch {
+        return '';
+    }
+    return trimmed;
+};
+
 export const readBackground = () => {
     try {
         const image = localStorage.getItem(BACKGROUND_KEYS.image) || '';
         return {
-            image: isValidBackgroundUrl(image) ? image.trim() : '',
+            image: normalizeBackgroundUrl(image),
             dim: localStorage.getItem(BACKGROUND_KEYS.dim) !== 'off'
         };
     } catch {
